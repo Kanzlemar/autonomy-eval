@@ -22,7 +22,7 @@ PARAM_LINES = 12
 # writes its file, tone-alarm and MAVLink status lines, and the startup script.
 NOISE_TEXT = ("[logger]", "[tone_alarm]", "[mavlink]", "[px4] Startup")
 # Parameters that describe the test rig (battery and simulator settings), not how the vehicle flies.
-NOISE_PARAMS = ("BAT1_", "BAT2_", "BAT_", "SIM_", "CAL_")  # CAL_: per-unit sensor calibration and IDs
+NOISE_PARAMS = ("BAT1_", "BAT2_", "BAT_", "BATT_", "SIM_", "CAL_")  # BATT_: ArduPilot battery; CAL_: per-unit sensor calibration and IDs
 
 
 @dataclass

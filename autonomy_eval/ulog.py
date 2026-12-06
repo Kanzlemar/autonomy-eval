@@ -52,7 +52,8 @@ def read_ulog(path: str | Path) -> Iterator[Record]:
     for name, value in log.initial_parameters.items():
         records.append(Param(0.0, name, float(value)))
     for ts, name, value in log.changed_parameters:
-        records.append(Param(sec(ts), name, float(value)))
+        # Clamped to 0: a change logged before the start timestamp must still sort after the boot value.
+        records.append(Param(max(0.0, sec(ts)), name, float(value)))
     by_name = {d.name: d for d in log.data_list if d.multi_id == 0}
 
     status = by_name.get("vehicle_status")

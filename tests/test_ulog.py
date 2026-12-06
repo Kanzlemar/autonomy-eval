@@ -146,3 +146,19 @@ def test_parameters_become_param_records(monkeypatch):
     monkeypatch.setattr(ulog_mod, "ULog", lambda *a, **k: FakeLog())
     params = [(r.t, r.name, r.value) for r in ulog_mod.read_ulog("x.ulg") if isinstance(r, Param)]
     assert params == [(0.0, "NAV_ACC_RAD", 10.0), (2.0, "NAV_ACC_RAD", 4.0)]
+
+
+def test_a_change_logged_before_the_log_start_still_wins_over_boot(monkeypatch):
+    from autonomy_eval.telemetry import Param
+
+    class FakeLog:
+        start_timestamp = 5_000_000
+        data_list = []
+        logged_messages = []
+        logged_messages_tagged = {}
+        initial_parameters = {"NAV_ACC_RAD": 10.0}
+        changed_parameters = [(4_000_000, "NAV_ACC_RAD", 4.0)]
+
+    monkeypatch.setattr(ulog_mod, "ULog", lambda *a, **k: FakeLog())
+    params = [(r.t, r.name, r.value) for r in ulog_mod.read_ulog("x.ulg") if isinstance(r, Param)]
+    assert params[-1] == (0.0, "NAV_ACC_RAD", 4.0)     # sorted last, so last-wins keeps the change

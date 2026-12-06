@@ -85,6 +85,13 @@ def test_related_parameters_follow_the_metric_furthest_from_the_real_spread():
     assert {p.name: p.related for p in f.params} == {"NAVL1_PERIOD": True, "EK3_ALT_M_NSE": False}
 
 
+def test_ardupilot_battery_settings_are_left_out_too():
+    f = fidelity.check(run("sim", params={"BATT_CAPACITY": 3300.0, "NAV_ACC_RAD": 2.0}),
+                       real(params={"BATT_CAPACITY": 5000.0, "NAV_ACC_RAD": 10.0}))
+    assert [p.name for p in f.params] == ["NAV_ACC_RAD"]
+    assert f.params_left_out == 1
+
+
 def test_battery_and_simulator_settings_are_left_out():
     f = fidelity.check(run("sim", params={"BAT1_N_CELLS": 4.0, "SIM_SPEED": 1.0, "NAV_ACC_RAD": 2.0, "CAL_GYRO0_PRIO": -1.0}),
                        real(params={"BAT1_N_CELLS": 6.0, "SIM_SPEED": 0.0, "NAV_ACC_RAD": 10.0, "CAL_GYRO0_PRIO": 50.0}))
