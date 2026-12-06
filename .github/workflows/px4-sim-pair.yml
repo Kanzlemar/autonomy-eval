@@ -44,7 +44,8 @@ jobs:
         run: cd px4 && bash Tools/setup/ubuntu.sh --no-nuttx --no-sim-tools
 
       - name: Install MAVSDK
-        run: pip install mavsdk
+        # Pin <4: mavsdk 4+ is the native binding and has no mavsdk.mission module (the script uses it).
+        run: pip install "mavsdk<4"
 
       - name: Start PX4 SITL (headless jMAVSim)
         run: |
