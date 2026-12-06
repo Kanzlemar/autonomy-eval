@@ -3,6 +3,7 @@
   autonomy-eval summarize LOG [-o out.json]        one flight's metrics (save as JSON to reuse as baseline)
   autonomy-eval check NEW --baseline OLD [OLD ...] is NEW worse than the baseline? exit 1 if so (CI gate)
   autonomy-eval scan LOG LOG LOG ...               leave-one-out: which run in a history is the odd one out?
+  autonomy-eval fidelity SIM --real REAL [REAL ...] does a sim flight behave like the real vehicle? (report only)
 
 LOG is a MAVLink telemetry log (.tlog), an ArduPilot DataFlash log (.bin), or a summary .json
 written by `summarize -o`. The format is detected from the file contents, not the extension.
@@ -14,7 +15,7 @@ import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
-from . import bisect
+from . import bisect, fidelity
 from .compare import MIN_BASELINE, Incomparable, compare, scan, vehicle_kind
 from .metrics import FlightSummary, load, summarize
 from .report import render, render_bisection, render_scan, to_dict, to_dict_bisection
@@ -98,6 +99,17 @@ def cmd_scan(args) -> int:
             dicts.append(d)
         print(json.dumps(dicts, indent=1))
     return 1 if any(r.failed for r in all_results) else 0
+
+
+def cmd_fidelity(args) -> int:
+    sim, *real = _load_all([args.sim, *args.real])
+    try:
+        f = fidelity.check(sim, real)
+    except Incomparable as e:
+        print(f"cannot compare: {e}", file=sys.stderr)
+        return 2
+    print(fidelity.render(f))
+    return 0
 
 
 def _step_flight(path: str) -> FlightSummary:
@@ -252,6 +264,11 @@ def main(argv: list[str] | None = None) -> int:
                          "one that touch related code (needs network; the likely-TP/FP read also needs "
                          "ANTHROPIC_API_KEY and AUTONOMY_EVAL_SEND_TO_AI=1, and sends metric names and commit data)")
     c.set_defaults(fn=cmd_check)
+
+    fi = sub.add_parser("fidelity", help="does a sim flight behave like the real vehicle? a report, not a gate")
+    fi.add_argument("sim", help="the simulated flight")
+    fi.add_argument("--real", nargs="+", required=True, help="real flights of the same vehicle and mission")
+    fi.set_defaults(fn=cmd_fidelity)
 
     sc = sub.add_parser("scan", help="find the odd run out in a history of runs")
     sc.add_argument("logs", nargs="+", help="oldest to newest")

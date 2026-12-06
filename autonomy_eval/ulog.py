@@ -12,7 +12,7 @@ from typing import Iterator
 
 from pyulog import ULog
 
-from .telemetry import Armed, Mode, Record, Sample, Text, VehicleType
+from .telemetry import Armed, Mode, Param, Record, Sample, Text, VehicleType
 
 ARMING_STATE_ARMED = 2   # vehicle_status.arming_state, PX4 ARMING_STATE_ARMED
 GPS_FIX_3D = 3           # vehicle_gps_position.fix_type; below this there is no usable position (PX4 FIX_TYPE_3D)
@@ -48,6 +48,11 @@ def read_ulog(path: str | Path) -> Iterator[Record]:
         return (int(us) - t0) / 1e6
 
     records: list[Record] = []
+    # Parameters at boot, then each change in flight with its time. The last value is what the vehicle flew with.
+    for name, value in log.initial_parameters.items():
+        records.append(Param(0.0, name, float(value)))
+    for ts, name, value in log.changed_parameters:
+        records.append(Param(sec(ts), name, float(value)))
     by_name = {d.name: d for d in log.data_list if d.multi_id == 0}
 
     status = by_name.get("vehicle_status")

@@ -89,6 +89,8 @@ class _FakeULog:
         self.start_timestamp = 0
         self.logged_messages = []
         self.logged_messages_tagged = tagged or {}
+        self.initial_parameters = {}
+        self.changed_parameters = []
 
 
 def _read_fake(monkeypatch, fake):
@@ -128,3 +130,19 @@ def test_tagged_messages_are_read_as_text(monkeypatch):
     records = _read_fake(monkeypatch, _FakeULog([], tagged=tagged))
     texts = [r for r in records if isinstance(r, Text)]
     assert [(r.severity, r.text) for r in texts] == [(4, "tagged warning")]
+
+
+def test_parameters_become_param_records(monkeypatch):
+    from autonomy_eval.telemetry import Param
+
+    class FakeLog:
+        start_timestamp = 0
+        data_list = []
+        logged_messages = []
+        logged_messages_tagged = {}
+        initial_parameters = {"NAV_ACC_RAD": 10.0}
+        changed_parameters = [(2_000_000, "NAV_ACC_RAD", 4.0)]
+
+    monkeypatch.setattr(ulog_mod, "ULog", lambda *a, **k: FakeLog())
+    params = [(r.t, r.name, r.value) for r in ulog_mod.read_ulog("x.ulg") if isinstance(r, Param)]
+    assert params == [(0.0, "NAV_ACC_RAD", 10.0), (2.0, "NAV_ACC_RAD", 4.0)]
