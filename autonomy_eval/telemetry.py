@@ -45,7 +45,7 @@ class Reboot:
 
 @dataclass
 class Sample:
-    """One reading of a named signal: xtrack, ekf_vel, ekf_ph, ekf_pv, ekf_mag, vibe, clip, sats, hdop, batt."""
+    """One reading of a named signal: xtrack, ekf_vel, ekf_ph, ekf_pv, ekf_mag, vibe, clip, sats, hdop, batt, lat, lon, alt."""
     t: float
     name: str
     value: float

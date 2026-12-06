@@ -128,3 +128,15 @@ def test_tagged_messages_are_read_as_text(monkeypatch):
     records = _read_fake(monkeypatch, _FakeULog([], tagged=tagged))
     texts = [r for r in records if isinstance(r, Text)]
     assert [(r.severity, r.text) for r in texts] == [(4, "tagged warning")]
+
+
+def test_position_is_read_only_while_lat_lon_are_valid(monkeypatch):
+    pos = _Data("vehicle_global_position", 0, {"timestamp": [1_000_000, 2_000_000],
+                                                "lat_lon_valid": [False, True], "alt_valid": [True, True],
+                                                "lat": [37.13, 37.14], "lon": [126.72, 126.73],
+                                                "alt": [0.0, 25.0]})
+    records = _read_fake(monkeypatch, _FakeULog([pos]))
+    lat = [(r.t, r.value) for r in records if isinstance(r, Sample) and r.name == "lat"]
+    alt = [(r.t, r.value) for r in records if isinstance(r, Sample) and r.name == "alt"]
+    assert lat == [(2.0, 37.14)]      # the first row has no valid lat/lon, so it is skipped
+    assert alt == [(2.0, 25.0)]

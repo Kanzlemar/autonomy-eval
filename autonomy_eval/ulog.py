@@ -1,7 +1,7 @@
 """Read a PX4 ULog (.ulg) as the same records telemetry.py defines, so metrics.py works on it unchanged.
 
 Only signals with a clear ArduPilot counterpart are read: arming, flight mode, battery voltage,
-GPS satellites and HDOP, vehicle type, and logged messages. Signals PX4 logs under other names or
+GPS satellites and HDOP, estimated position (lat, lon, alt), vehicle type, and logged messages. Signals PX4 logs under other names or
 with other meanings (cross-track error, attitude error, vibration, EKF variances) are not read,
 so those metrics are absent for PX4 logs and compare() skips them.
 """
@@ -20,6 +20,7 @@ TOPICS = [
     "vehicle_status",
     "battery_status",
     "vehicle_gps_position",
+    "vehicle_global_position",
 ]
 
 
@@ -85,6 +86,20 @@ def read_ulog(path: str | Path) -> Iterator[Record]:
             t = sec(us)
             records.append(Sample(t, "sats", float(d["satellites_used"][i])))
             records.append(Sample(t, "hdop", float(d["hdop"][i])))
+
+    # Estimated position (EKF-fused), first instance only so two units do not mix into one track.
+    # A row is skipped unless lat/lon are valid; alt is written only when alt_valid is set.
+    position = by_name.get("vehicle_global_position")
+    if position is not None:
+        d = position.data
+        for i, us in enumerate(d["timestamp"]):
+            if not d["lat_lon_valid"][i]:
+                continue
+            t = sec(us)
+            records.append(Sample(t, "lat", float(d["lat"][i])))
+            records.append(Sample(t, "lon", float(d["lon"][i])))
+            if d["alt_valid"][i]:
+                records.append(Sample(t, "alt", float(d["alt"][i])))
 
     for m in log.logged_messages:
         records.append(Text(sec(m.timestamp), _level(m.log_level), m.message))
