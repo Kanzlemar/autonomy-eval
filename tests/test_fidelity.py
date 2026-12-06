@@ -68,6 +68,23 @@ def test_logger_text_is_not_a_divergence():
     assert f.comparison.new_messages == []
 
 
+def test_parameter_only_the_sim_has_is_not_reported():
+    f = fidelity.check(run("sim", params=RAD | {"SYS_ONLY_IN_SIM": 7.0}), real(params=RAD))
+    assert f.params == []
+
+
+def test_related_parameters_follow_the_metric_furthest_from_the_real_spread():
+    # xtrack sits far below the real spread (large |z|, verdict "better"); pos_err sits a little above it
+    # (small |z|, verdict "worse"). Findings are sorted worse-first, so pos_err is findings[0]; the
+    # tag must still follow xtrack, the furthest one. NAVL1_ is xtrack-family only, EK3_ is pos_err-family only.
+    rs = [run(f"r{i}", params={"NAVL1_PERIOD": 25.0, "EK3_ALT_M_NSE": 0.5},
+              xtrack_mean_m=1.0 + 0.01 * i, pos_err_mean_m=1.0 + 0.01 * i) for i in range(5)]
+    sim = run("sim", params={"NAVL1_PERIOD": 20.0, "EK3_ALT_M_NSE": 0.9},
+              xtrack_mean_m=0.2, pos_err_mean_m=1.5)
+    f = fidelity.check(sim, rs)
+    assert {p.name: p.related for p in f.params} == {"NAVL1_PERIOD": True, "EK3_ALT_M_NSE": False}
+
+
 def test_battery_and_simulator_settings_are_left_out():
     f = fidelity.check(run("sim", params={"BAT1_N_CELLS": 4.0, "SIM_SPEED": 1.0, "NAV_ACC_RAD": 2.0, "CAL_GYRO0_PRIO": -1.0}),
                        real(params={"BAT1_N_CELLS": 6.0, "SIM_SPEED": 0.0, "NAV_ACC_RAD": 10.0, "CAL_GYRO0_PRIO": 50.0}))

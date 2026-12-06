@@ -54,13 +54,16 @@ def _quiet(s: FlightSummary) -> FlightSummary:
 def check(sim: FlightSummary, real: list[FlightSummary]) -> Fidelity:
     """Raises Incomparable (from compare) for a different vehicle or too few real flights."""
     result = compare(_quiet(sim), [_quiet(r) for r in real])
-    # The most divergent metric names the related parameters first, as in a regression report.
-    metric = result.findings[0].metric if result.findings else None
+    # The metric furthest from the real spread, in either direction, names the related parameters first.
+    # (findings are sorted worse-first, so findings[0] is not necessarily the furthest one.)
+    metric = max(result.findings, key=lambda f: abs(f.z)).metric if result.findings else None
     all_params = paramdiff.diff_baseline(sim, real, metric)
-    params = [p for p in all_params if not p.name.startswith(NOISE_PARAMS)]
+    # Only parameters the real flights agreed on (before is set). A parameter only the sim has is not
+    # something the real flights can show a difference in; that is how the rig and sim settings appear.
+    params = [p for p in all_params if p.before is not None and not p.name.startswith(NOISE_PARAMS)]
     return Fidelity(result, params,
                     params_read=bool(sim.params) and any(r.params for r in real),
-                    params_left_out=len(all_params) - len(params))
+                    params_left_out=sum(p.name.startswith(NOISE_PARAMS) for p in all_params))
 
 
 def _value(v: float | None) -> str:

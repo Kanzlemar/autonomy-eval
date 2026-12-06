@@ -77,7 +77,8 @@ def diff(before: FlightSummary, after: FlightSummary, metric: str | None = None)
 
 
 def diff_baseline(candidate: FlightSummary, baseline: list[FlightSummary], metric: str | None = None) -> list[ParamChange]:
-    """What the candidate flew with that every baseline run agreed on and it did not.
+    """What the candidate changed or dropped from a value every baseline run agreed on, plus any
+    parameter only the candidate has (a brand-new one is a change too).
 
     A parameter the baseline runs disagree about says nothing about what changed since then (the
     operator was already varying it), so it is left out. Baseline runs with no parameters (telemetry
