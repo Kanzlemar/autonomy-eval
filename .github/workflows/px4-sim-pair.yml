@@ -70,7 +70,10 @@ jobs:
           pkill -INT -x px4 || true
           sleep 10
           mkdir -p artifacts
-          f=$(ls -t px4/build/px4_sitl_default/logs/*/*.ulg | head -1)
+          # Log location varies by PX4 version (build/.../logs or build/.../rootfs/.../log), so search the build tree.
+          f=$(find px4/build -name '*.ulg' -type f -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)
+          if [ -z "$f" ]; then echo "no .ulg under px4/build"; find px4/build -maxdepth 6 -type d -iname 'log*' | head -20; exit 1; fi
+          echo "copying $f"
           cp "$f" artifacts/sim_25adaca8_copy.ulg
           ls -la artifacts
 
