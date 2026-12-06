@@ -1,0 +1,80 @@
+# Flies a copy of the 3-waypoint loop from public PX4 log 25adaca8 in headless PX4 SITL and keeps the ULog.
+# Runs on push to the px4-sim-pair branch, or by hand from the Actions tab.
+# Unverified until it has run: the ubuntu.sh flags, the PX4_HOME_* variables for jMAVSim, and the
+# "Ready for takeoff" text the wait loop looks for.
+name: px4-sim-pair
+
+on:
+  push:
+    branches: [px4-sim-pair]
+  workflow_dispatch:
+    inputs:
+      px4_tag:
+        description: "PX4 release tag to build"
+        default: "v1.16.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  fly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      PX4_TAG: ${{ inputs.px4_tag || 'v1.16.0' }}
+      PX4_HOME_LAT: "37.135193"
+      PX4_HOME_LON: "126.723128"
+      PX4_HOME_ALT: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch PX4 source
+        run: |
+          git clone --depth 1 --branch "$PX4_TAG" https://github.com/PX4/PX4-Autopilot.git px4
+          cd px4 && git submodule update --init --recursive --depth 1
+
+      - name: Install PX4 build tools
+        run: cd px4 && bash Tools/setup/ubuntu.sh --no-nuttx --no-sim-tools
+
+      - name: Install MAVSDK
+        run: pip install mavsdk
+
+      - name: Start PX4 SITL (headless jMAVSim)
+        run: |
+          cd px4
+          HEADLESS=1 nohup make px4_sitl jmavsim > ../sitl.log 2>&1 &
+          for i in $(seq 1 120); do
+            if grep -q "Ready for takeoff" ../sitl.log 2>/dev/null; then echo "SITL ready"; exit 0; fi
+            sleep 5
+          done
+          echo "SITL did not report ready"; tail -60 ../sitl.log; exit 1
+
+      - name: Fly the mission copy
+        run: python3 scripts/px4_fly_mission.py
+
+      - name: Collect the ULog
+        run: |
+          mkdir -p artifacts
+          f=$(ls -t px4/build/px4_sitl_default/logs/*/*.ulg | head -1)
+          cp "$f" artifacts/sim_25adaca8_copy.ulg
+          ls -la artifacts
+
+      - name: Upload the sim log
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-25adaca8-copy
+          path: artifacts/
+          retention-days: 14
+
+      - name: Upload the SITL console log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sitl-console
+          path: sitl.log
+          retention-days: 7
