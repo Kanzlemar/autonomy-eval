@@ -37,6 +37,8 @@ jobs:
         run: |
           git clone --depth 1 --branch "$PX4_TAG" https://github.com/PX4/PX4-Autopilot.git px4
           cd px4 && git submodule update --init --recursive --depth 1
+          # The build's git-version header reads NuttX tags; a depth-1 clone has none, so fetch the tags.
+          git -C platforms/nuttx/NuttX/nuttx fetch --depth=1 origin 'refs/tags/nuttx-*:refs/tags/nuttx-*'
 
       - name: Install PX4 build tools
         run: cd px4 && bash Tools/setup/ubuntu.sh --no-nuttx --no-sim-tools
@@ -48,8 +50,11 @@ jobs:
         run: |
           cd px4
           HEADLESS=1 nohup make px4_sitl jmavsim > ../sitl.log 2>&1 &
+          echo $! > ../sitl.pid
           for i in $(seq 1 120); do
             if grep -q "Ready for takeoff" ../sitl.log 2>/dev/null; then echo "SITL ready"; exit 0; fi
+            # Fail fast if make died (e.g. a build error) instead of waiting out the full loop.
+            if ! kill -0 "$(cat ../sitl.pid)" 2>/dev/null; then echo "make exited before SITL was ready"; tail -60 ../sitl.log; exit 1; fi
             sleep 5
           done
           echo "SITL did not report ready"; tail -60 ../sitl.log; exit 1
@@ -58,7 +63,11 @@ jobs:
         run: python3 scripts/px4_fly_mission.py
 
       - name: Collect the ULog
+        if: always()
         run: |
+          # Stop SITL first so PX4 closes the log file; copying a running log can catch it half-written.
+          pkill -INT -x px4 || true
+          sleep 10
           mkdir -p artifacts
           f=$(ls -t px4/build/px4_sitl_default/logs/*/*.ulg | head -1)
           cp "$f" artifacts/sim_25adaca8_copy.ulg

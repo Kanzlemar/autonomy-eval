@@ -44,10 +44,11 @@ async def fly() -> None:
     await drone.mission.upload_mission(MissionPlan([item(lat, lon) for lat, lon in WAYPOINTS]))
     await drone.action.arm()
     await drone.mission.start_mission()
-    async for progress in drone.mission.mission_progress():
-        print(f"mission {progress.current}/{progress.total}", flush=True)
-        if progress.total and progress.current == progress.total:
-            break
+    # is_mission_finished() instead of comparing progress.current with progress.total:
+    # MAVSDK's index base for current is unverified; the official C++ example uses is_mission_finished().
+    while not await drone.mission.is_mission_finished():
+        await asyncio.sleep(1)
+    print("mission finished, waiting for RTL disarm", flush=True)
     async for armed in drone.telemetry.armed():
         if not armed:
             break
