@@ -92,13 +92,20 @@ def read_ulog(path: str | Path) -> Iterator[Record]:
     position = by_name.get("vehicle_global_position")
     if position is not None:
         d = position.data
+        # Older PX4 logs lack these flags (v1.13 has no lat_lon_valid or alt_valid). Without them, a row
+        # with no position (lat and lon both 0) is skipped instead of failing the whole log.
+        lat_lon_ok = d.get("lat_lon_valid")
+        alt_ok = d.get("alt_valid")
         for i, us in enumerate(d["timestamp"]):
-            if not d["lat_lon_valid"][i]:
+            if lat_lon_ok is not None:
+                if not lat_lon_ok[i]:
+                    continue
+            elif d["lat"][i] == 0 and d["lon"][i] == 0:
                 continue
             t = sec(us)
             records.append(Sample(t, "lat", float(d["lat"][i])))
             records.append(Sample(t, "lon", float(d["lon"][i])))
-            if d["alt_valid"][i]:
+            if alt_ok is None or alt_ok[i]:
                 records.append(Sample(t, "alt", float(d["alt"][i])))
 
     for m in log.logged_messages:
