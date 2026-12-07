@@ -7,6 +7,7 @@ so those metrics are absent for PX4 logs and compare() skips them.
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Iterator
 
@@ -100,7 +101,7 @@ def read_ulog(path: str | Path) -> Iterator[Record]:
             if lat_lon_ok is not None:
                 if not lat_lon_ok[i]:
                     continue
-            elif d["lat"][i] == 0 and d["lon"][i] == 0:
+            elif (d["lat"][i] == 0 and d["lon"][i] == 0) or math.isnan(d["lat"][i]) or math.isnan(d["lon"][i]):
                 continue
             t = sec(us)
             records.append(Sample(t, "lat", float(d["lat"][i])))

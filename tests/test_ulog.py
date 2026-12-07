@@ -144,11 +144,12 @@ def test_position_is_read_only_while_lat_lon_are_valid(monkeypatch):
 
 def test_position_reads_older_logs_without_validity_flags(monkeypatch):
     # v1.13 PX4 logs have no lat_lon_valid or alt_valid; a (0, 0) row has no position and is skipped.
-    pos = _Data("vehicle_global_position", 0, {"timestamp": [1_000_000, 2_000_000],
-                                                "lat": [0.0, 37.14], "lon": [0.0, 126.73],
-                                                "alt": [0.0, 25.0]})
+    nan = float("nan")
+    pos = _Data("vehicle_global_position", 0, {"timestamp": [1_000_000, 2_000_000, 3_000_000],
+                                                "lat": [0.0, 37.14, nan], "lon": [0.0, 126.73, nan],
+                                                "alt": [0.0, 25.0, 30.0]})
     records = _read_fake(monkeypatch, _FakeULog([pos]))
     lat = [(r.t, r.value) for r in records if isinstance(r, Sample) and r.name == "lat"]
     alt = [(r.t, r.value) for r in records if isinstance(r, Sample) and r.name == "alt"]
-    assert lat == [(2.0, 37.14)]
+    assert lat == [(2.0, 37.14)]      # the (0, 0) row and the NaN row are both skipped
     assert alt == [(2.0, 25.0)]
