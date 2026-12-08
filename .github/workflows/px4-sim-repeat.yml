@@ -1,0 +1,73 @@
+# Flies the same sim mission several times in one job, to measure how much the sim lag moves between
+# runs. Same PX4 version, home point and EKF2 settings as px4-sim-pair.yml; output is one ULog per run.
+name: px4-sim-repeat
+
+on:
+  push:
+    branches: [px4-sim-repeat]
+  workflow_dispatch:
+    inputs:
+      repeats:
+        description: "How many sim flights of the same mission"
+        default: "3"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      PX4_TAG: "v1.16.0"
+      PX4_HOME_LAT: "37.135193"
+      PX4_HOME_LON: "126.723128"
+      PX4_HOME_ALT: "0"
+      PX4_PARAM_EKF2_GPS_DELAY: "20"
+      PX4_PARAM_EKF2_REQ_GPS_H: "10"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch PX4 source
+        run: |
+          git clone --depth 1 --branch "$PX4_TAG" https://github.com/PX4/PX4-Autopilot.git px4
+          cd px4 && git submodule update --init --recursive --depth 1
+          git -C platforms/nuttx/NuttX/nuttx fetch --depth=1 origin 'refs/tags/nuttx-*:refs/tags/nuttx-*'
+          # rcS sets EKF2_REQ_GPS_H to 0.5 as a default; drop that line so the firmware default (10) stays.
+          # Fail loudly if the line is not where we expect, instead of silently skipping the fix.
+          rc=ROMFS/px4fmu_common/init.d-posix/rcS
+          grep -q "set-default EKF2_REQ_GPS_H" "$rc"
+          sed -i '/set-default EKF2_REQ_GPS_H/d' "$rc"
+
+      - name: Install PX4 build tools
+        run: cd px4 && bash Tools/setup/ubuntu.sh --no-nuttx --no-sim-tools
+
+      - name: Install MAVSDK
+        # Pin <4: mavsdk 4+ is the native binding and has no mavsdk.mission module (the script uses it).
+        run: pip install "mavsdk<4"
+
+      - name: Fly the mission repeatedly
+        env:
+          REPEATS: ${{ inputs.repeats || '3' }}
+        run: bash scripts/repeat_sim.sh "$REPEATS"
+
+      - name: Upload the sim logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-repeat
+          path: artifacts/
+          retention-days: 14
+
+      - name: Upload the SITL consoles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sitl-repeat-consoles
+          path: sitl_run*.log
+          retention-days: 7
