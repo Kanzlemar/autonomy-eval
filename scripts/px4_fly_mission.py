@@ -76,9 +76,8 @@ async def fly() -> None:
     async for state in drone.core.connection_state():
         if state.is_connected:
             break
-    async for health in drone.telemetry.health():
-        if health.is_global_position_ok and health.is_home_position_ok:
-            break
+    # Set the parameters before waiting for GPS. EKF2_REQ_GPS_H and EKF2_GPS_DELAY act on the GPS
+    # acceptance, which happens during this wait; set afterwards they may have no effect (unverified).
     for name, value in SIM_PARAMS.items():
         try:
             await drone.param.set_param_float(name, value)
@@ -97,6 +96,9 @@ async def fly() -> None:
             bad.append(name)
     if bad:
         raise SystemExit(f"parameters not applied: {bad}")
+    async for health in drone.telemetry.health():
+        if health.is_global_position_ok and health.is_home_position_ok:
+            break
     await drone.mission.set_return_to_launch_after_mission(True)
     await drone.mission.upload_mission(MissionPlan([item(lat, lon) for lat, lon in WAYPOINTS]))
     await drone.action.arm()
