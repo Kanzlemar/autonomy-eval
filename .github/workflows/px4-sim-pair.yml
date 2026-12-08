@@ -26,6 +26,10 @@ jobs:
       PX4_HOME_LAT: "37.135193"
       PX4_HOME_LON: "126.723128"
       PX4_HOME_ALT: "0"
+      # PX4's SITL startup script (rcS, v1.16.0) applies PX4_PARAM_<name> before ekf2 starts.
+      # Same values as SIM_PARAMS in scripts/px4_fly_mission.py; the script still sets and reads them back.
+      PX4_PARAM_EKF2_GPS_DELAY: "20"
+      PX4_PARAM_EKF2_REQ_GPS_H: "10"
     steps:
       - uses: actions/checkout@v4
 
