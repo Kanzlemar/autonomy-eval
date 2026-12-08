@@ -79,6 +79,13 @@ async def fly() -> None:
     # Set the parameters before the GPS health wait. Checked in the ULog of run 48005333846: the EKF2
     # GPS parameters still changed about 5 s after GPS fusion started (6.9 s in the old order), so this
     # order did not move the change earlier. Kept as harmless: the parameters are still set before arming.
+    # Print the EKF2 GPS values as PX4 has them before this script sets anything. If the workflow's
+    # PX4_PARAM_ environment variables applied at startup, the value shows here.
+    for name in ("EKF2_GPS_DELAY", "EKF2_REQ_GPS_H"):
+        try:
+            print(f"startup {name} = {await drone.param.get_param_float(name)}", flush=True)
+        except ParamError as e:
+            print(f"startup {name} unreadable: {e}", flush=True)
     for name, value in SIM_PARAMS.items():
         try:
             await drone.param.set_param_float(name, value)
