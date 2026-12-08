@@ -36,18 +36,19 @@ for i in $(seq 1 "$N"); do
   rc=0
   python3 scripts/px4_fly_mission.py || rc=$?
 
-  # Stop SITL so PX4 closes its log file before it is copied.
+  # Stop SITL so PX4 closes its log file before it is copied: ask nicely first, then wait.
   pkill -INT -x px4 || true
-  sleep 10
   kill "$(cat sitl.pid)" 2>/dev/null || true
-  pkill -f jmavsim || true
-  # A px4 that ignores SIGINT would hold the ports and break the next run, so force it down.
-  pkill -KILL -x px4 || true
-  for _ in $(seq 1 12); do
-    pgrep -x px4 > /dev/null || break
+  for _ in $(seq 1 12); do pgrep -x px4 > /dev/null || break; sleep 5; done
+  if pgrep -x px4 > /dev/null; then
+    echo "px4 ignored SIGINT in run $i; forcing it down"
+    pkill -KILL -x px4 || true
     sleep 5
-  done
-  if pgrep -x px4 > /dev/null; then echo "px4 still running after run $i"; exit 1; fi
+  fi
+  stop_fail=0
+  if pgrep -x px4 > /dev/null; then stop_fail=1; fi
+  pkill -f jmavsim || true
+  for _ in $(seq 1 12); do pgrep -f jmavsim > /dev/null || break; sleep 5; done
 
   # Only a log written after this run's marker counts; an older log is never copied in its place.
   f=$(find px4/build -name '*.ulg' -type f -newer "marker_$i" -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)
@@ -56,6 +57,7 @@ for i in $(seq 1 "$N"); do
   echo "run $i: kept $f"
 
   if [ "$rc" -ne 0 ]; then echo "flight $i failed (exit $rc); its log is kept"; exit "$rc"; fi
+  if [ "$stop_fail" -eq 1 ]; then echo "px4 survived run $i; its log may be cut off"; exit 1; fi
 done
 
 ls -la artifacts
