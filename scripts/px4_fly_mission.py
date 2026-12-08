@@ -19,6 +19,45 @@ WAYPOINTS = [  # position_setpoint_triplet "current" points of 25adaca8, in orde
     (37.134564, 126.721177),
 ]
 TIMEOUT_S = 900
+# Set before the mission. Values are the real vehicle's, read from log 25adaca8; the sim otherwise flies PX4
+# defaults. Flight-control, speed, RTL and estimator settings only. The airframe (SYS_AUTOSTART, rotor geometry)
+# and sensor calibration are left alone: the sim airframe differs and calibration is per device.
+SIM_PARAMS = {
+    # flight control
+    "MC_ROLL_P": 5.0,
+    "MC_PITCH_P": 4.8,
+    "MC_ROLLRATE_P": 0.16,
+    "MC_ROLLRATE_I": 0.16,
+    "MC_ROLLRATE_D": 0.0005,
+    "MC_PITCHRATE_D": 0.0005,
+    "MC_YAWRATE_I": 0.06,
+    "MC_YAWRATE_FF": 0.1,
+    "MC_ROLLRATE_MAX": 140.0,
+    "MC_PITCHRATE_MAX": 140.0,
+    "MPC_TILTMAX_AIR": 25.0,
+    "MPC_MAN_TILT_MAX": 30.0,
+    "MPC_MAN_Y_MAX": 50.0,
+    "MPC_JERK_MAX": 12.0,
+    "MPC_ACC_HOR": 2.0,
+    "MPC_ACC_HOR_MAX": 2.0,
+    "MPC_ACC_DOWN_MAX": 2.0,
+    "MPC_XY_VEL_P_ACC": 1.5,
+    "MPC_XY_VEL_I_ACC": 0.2,
+    "MPC_XY_VEL_D_ACC": 0.1,
+    "MPC_YAWRAUTO_ACC": 45.0,
+    # speed
+    "MPC_XY_CRUISE": 8.0,
+    "MPC_XY_VEL_MAX": 16.0,
+    "MPC_VEL_MANUAL": 14.0,
+    "MPC_Z_VEL_MAX_UP": 1.5,
+    "MPC_Z_V_AUTO_UP": 1.5,
+    # RTL
+    "RTL_RETURN_ALT": 15.0,
+    # estimator
+    "EKF2_GPS_DELAY": 20.0,
+    "EKF2_REQ_GPS_H": 10.0,
+    "EKF2_MAG_DECL": -8.748805046081543,
+}
 
 
 def item(lat: float, lon: float) -> MissionItem:
@@ -40,6 +79,8 @@ async def fly() -> None:
     async for health in drone.telemetry.health():
         if health.is_global_position_ok and health.is_home_position_ok:
             break
+    for name, value in SIM_PARAMS.items():
+        await drone.param.set_param_float(name, value)
     await drone.mission.set_return_to_launch_after_mission(True)
     await drone.mission.upload_mission(MissionPlan([item(lat, lon) for lat, lon in WAYPOINTS]))
     await drone.action.arm()
