@@ -64,6 +64,16 @@ jobs:
           done
           echo "SITL did not report ready"; tail -60 ../sitl.log; exit 1
 
+      - name: Show EKF2 parameter changes from the SITL log
+        if: always()
+        run: |
+          # PX4 prints "<name>: curr: ... -> new: ..." when a startup script changes a parameter.
+          # A missing line means the value was not applied at startup.
+          for p in EKF2_GPS_DELAY EKF2_REQ_GPS_H; do
+            echo "== $p"
+            grep -E "^ *$p:" sitl.log || echo "no change line for $p in sitl.log"
+          done
+
       - name: Fly the mission copy
         run: python3 scripts/px4_fly_mission.py
 
