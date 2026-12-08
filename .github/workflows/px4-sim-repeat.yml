@@ -15,6 +15,11 @@ on:
 permissions:
   contents: read
 
+# A newer push cancels the older repeat job, so stale runs do not hold the runner for hours.
+concurrency:
+  group: px4-sim-repeat
+  cancel-in-progress: true
+
 jobs:
   repeat:
     runs-on: ubuntu-latest

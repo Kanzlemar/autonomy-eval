@@ -9,6 +9,12 @@ mkdir -p artifacts
 
 for i in $(seq 1 "$N"); do
   echo "== run $i of $N"
+
+  # Each run starts from PX4's defaults, not the parameters the last run left behind.
+  # Unverified path: the stored parameter file is assumed to sit under build/**/rootfs/eeprom.
+  find px4/build -path '*rootfs/eeprom/*' -type f -delete 2>/dev/null || true
+
+  touch "marker_$i"
   (
     cd px4
     HEADLESS=1 nohup make px4_sitl jmavsim > "../sitl_run$i.log" 2>&1 &
@@ -26,7 +32,9 @@ for i in $(seq 1 "$N"); do
     echo "SITL did not report ready in run $i"; tail -60 "sitl_run$i.log"; exit 1
   fi
 
-  python3 scripts/px4_fly_mission.py
+  # Keep going to the stop-and-copy step even if the flight fails, so its log is still saved.
+  rc=0
+  python3 scripts/px4_fly_mission.py || rc=$?
 
   # Stop SITL so PX4 closes its log file before it is copied.
   pkill -INT -x px4 || true
@@ -35,10 +43,13 @@ for i in $(seq 1 "$N"); do
   pkill -f jmavsim || true
   sleep 5
 
-  f=$(find px4/build -name '*.ulg' -type f -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)
-  if [ -z "$f" ]; then echo "no .ulg under px4/build after run $i"; exit 1; fi
+  # Only a log written after this run's marker counts; an older log is never copied in its place.
+  f=$(find px4/build -name '*.ulg' -type f -newer "marker_$i" -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)
+  if [ -z "$f" ]; then echo "no new .ulg under px4/build for run $i"; exit 1; fi
   cp "$f" "artifacts/run_$i.ulg"
   echo "run $i: kept $f"
+
+  if [ "$rc" -ne 0 ]; then echo "flight $i failed (exit $rc); its log is kept"; exit "$rc"; fi
 done
 
 ls -la artifacts

@@ -45,7 +45,7 @@ jobs:
           git -C platforms/nuttx/NuttX/nuttx fetch --depth=1 origin 'refs/tags/nuttx-*:refs/tags/nuttx-*'
           # rcS sets EKF2_REQ_GPS_H to 0.5 as a default; drop that line so the firmware default (10) stays.
           # Fail loudly if the line is not where we expect, instead of silently skipping the fix.
-          rc=px4/ROMFS/px4fmu_common/init.d-posix/rcS
+          rc=ROMFS/px4fmu_common/init.d-posix/rcS
           grep -q "set-default EKF2_REQ_GPS_H" "$rc"
           sed -i '/set-default EKF2_REQ_GPS_H/d' "$rc"
 
