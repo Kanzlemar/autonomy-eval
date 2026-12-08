@@ -10,6 +10,7 @@ import asyncio
 
 from mavsdk import System
 from mavsdk.mission import MissionItem, MissionPlan
+from mavsdk.param import ParamError
 
 ALT_M = 25.0  # relative altitude; approximated from the real log's setpoints
 SPEED_M_S = 5.0
@@ -56,7 +57,6 @@ SIM_PARAMS = {
     # estimator
     "EKF2_GPS_DELAY": 20.0,
     "EKF2_REQ_GPS_H": 10.0,
-    "EKF2_MAG_DECL": -8.748805046081543,
 }
 
 
@@ -80,7 +80,15 @@ async def fly() -> None:
         if health.is_global_position_ok and health.is_home_position_ok:
             break
     for name, value in SIM_PARAMS.items():
-        await drone.param.set_param_float(name, value)
+        try:
+            await drone.param.set_param_float(name, value)
+        except ParamError as e:
+            raise SystemExit(f"could not set {name}: {e}")
+    # Read every value back, so this run's output shows what PX4 accepted.
+    for name, value in SIM_PARAMS.items():
+        got = await drone.param.get_param_float(name)
+        flag = "" if abs(got - value) <= 1e-3 * max(1.0, abs(value)) else "  <-- MISMATCH"
+        print(f"{name} set {value} read {got}{flag}", flush=True)
     await drone.mission.set_return_to_launch_after_mission(True)
     await drone.mission.upload_mission(MissionPlan([item(lat, lon) for lat, lon in WAYPOINTS]))
     await drone.action.arm()
