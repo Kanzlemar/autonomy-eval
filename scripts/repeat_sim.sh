@@ -41,7 +41,13 @@ for i in $(seq 1 "$N"); do
   sleep 10
   kill "$(cat sitl.pid)" 2>/dev/null || true
   pkill -f jmavsim || true
-  sleep 5
+  # A px4 that ignores SIGINT would hold the ports and break the next run, so force it down.
+  pkill -KILL -x px4 || true
+  for _ in $(seq 1 12); do
+    pgrep -x px4 > /dev/null || break
+    sleep 5
+  done
+  if pgrep -x px4 > /dev/null; then echo "px4 still running after run $i"; exit 1; fi
 
   # Only a log written after this run's marker counts; an older log is never copied in its place.
   f=$(find px4/build -name '*.ulg' -type f -newer "marker_$i" -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)
