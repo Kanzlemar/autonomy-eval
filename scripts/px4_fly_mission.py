@@ -76,8 +76,9 @@ async def fly() -> None:
     async for state in drone.core.connection_state():
         if state.is_connected:
             break
-    # Set the parameters before waiting for GPS. EKF2_REQ_GPS_H and EKF2_GPS_DELAY act on the GPS
-    # acceptance, which happens during this wait; set afterwards they may have no effect (unverified).
+    # Set the parameters before the GPS health wait. Checked in the ULog of run 48005333846: the EKF2
+    # GPS parameters still changed about 5 s after GPS fusion started (6.9 s in the old order), so this
+    # order did not move the change earlier. Kept as harmless: the parameters are still set before arming.
     for name, value in SIM_PARAMS.items():
         try:
             await drone.param.set_param_float(name, value)
