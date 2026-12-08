@@ -13,7 +13,7 @@ from mavsdk.mission import MissionItem, MissionPlan
 from mavsdk.param import ParamError
 
 ALT_M = 25.0  # relative altitude; approximated from the real log's setpoints
-SPEED_M_S = 5.0
+SPEED_M_S = float("nan")  # unset, so the vehicle flies the legs at MPC_XY_CRUISE, as the real log's setpoints did (cruising_speed -1)
 WAYPOINTS = [  # position_setpoint_triplet "current" points of 25adaca8, in order, one loop
     (37.134975, 126.723302),
     (37.133902, 126.721625),
@@ -84,11 +84,19 @@ async def fly() -> None:
             await drone.param.set_param_float(name, value)
         except ParamError as e:
             raise SystemExit(f"could not set {name}: {e}")
-    # Read every value back, so this run's output shows what PX4 accepted.
+    # Read every value back. A value PX4 did not keep stops the run, so a passing CI run means these were applied.
+    bad = []
     for name, value in SIM_PARAMS.items():
-        got = await drone.param.get_param_float(name)
-        flag = "" if abs(got - value) <= 1e-3 * max(1.0, abs(value)) else "  <-- MISMATCH"
-        print(f"{name} set {value} read {got}{flag}", flush=True)
+        try:
+            got = await drone.param.get_param_float(name)
+        except ParamError as e:
+            raise SystemExit(f"could not read {name}: {e}")
+        ok = abs(got - value) <= 1e-3 * abs(value) + 1e-9
+        print(f"{name} set {value} read {got}" + ("" if ok else "  <-- MISMATCH"), flush=True)
+        if not ok:
+            bad.append(name)
+    if bad:
+        raise SystemExit(f"parameters not applied: {bad}")
     await drone.mission.set_return_to_launch_after_mission(True)
     await drone.mission.upload_mission(MissionPlan([item(lat, lon) for lat, lon in WAYPOINTS]))
     await drone.action.arm()
