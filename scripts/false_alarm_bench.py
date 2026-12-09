@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from autonomy_eval.compare import compare
+from autonomy_eval.compare import Incomparable, compare
 from autonomy_eval.metrics import summarize
 
 BASELINE_N = 6
@@ -48,16 +48,22 @@ def upper_bound(flagged: int, n: int, alpha: float = ALPHA) -> float | None:
 
 def evaluate(baseline, candidates, sim: bool) -> dict:
     """candidates: list of (name, FlightSummary). Returns counts for one mode."""
-    flights, per_metric, flagged = [], Counter(), 0
+    flights, per_metric, flagged, incomparable = [], Counter(), 0, []
     for name, cand in candidates:
-        metrics = [f.metric for f in compare(cand, baseline, sim=sim).findings]
+        try:
+            metrics = [f.metric for f in compare(cand, baseline, sim=sim).findings]
+        except Incomparable as e:
+            # e.g. the baseline mixes vehicle types. Record it and keep the rest of the run.
+            incomparable.append({"file": name, "error": str(e)})
+            continue
         if metrics:
             flagged += 1
         per_metric.update(metrics)
         flights.append({"file": name, "findings": metrics})
-    n = len(candidates)
+    n = len(flights)
     return {"sim": sim, "held_out": n, "flagged": flagged, "upper_bound_95": upper_bound(flagged, n),
-            "findings_per_metric": dict(sorted(per_metric.items())), "flights": flights}
+            "findings_per_metric": dict(sorted(per_metric.items())), "flights": flights,
+            "incomparable": incomparable}
 
 
 def run(directory: Path) -> dict:
@@ -91,6 +97,8 @@ def summary_text(result: dict) -> str:
                      f"95% one-sided upper bound on false-alarm rate={bound}")
         if m["findings_per_metric"]:
             lines.append("  findings per metric: " + ", ".join(f"{k}={v}" for k, v in m["findings_per_metric"].items()))
+        for s in m.get("incomparable", []):
+            lines.append(f"INCOMPARABLE {s['file']} ({label}): {s['error']}")
     for s in result["skipped"]:
         lines.append(f"SKIPPED {s['file']}: {s['error']}")
     return "\n".join(lines)

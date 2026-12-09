@@ -39,6 +39,10 @@ MIN_BASELINE = 3
 # With sim=True a change must exceed this many baseline median-absolute-deviations (or the floor, if
 # smaller). A heuristic: its false-alarm rate on simulated baselines is not yet measured.
 SIM_MAD_MULTIPLE = 10.0
+# A MAD below this (relative to the median's size) is float rounding, not spread: treat it as 0. Values that
+# are equal up to rounding (e.g. 0.30000000000000004 and 0.3) give a MAD near 1e-16, which would otherwise
+# drop the sim floor to nothing.
+MAD_FLOAT_TOLERANCE = 1e-9
 ALARMING = 4  # MAV_SEVERITY_WARNING; lower numbers are more severe
 
 # Smallest change worth a human's attention. Counts (not listed) use 1: any change in how many
@@ -196,7 +200,7 @@ def compare(candidate: FlightSummary, baseline: list[FlightSummary], sim: bool =
             # A baseline whose values are all equal has MAD 0. Then keep the physical floor: a 0 floor would
             # flag any change at all (e.g. 0.02 -> 0.03 on a metric that never moved).
             mad = statistics.median(abs(v - med) for v in history)
-            if mad > 0:
+            if mad > MAD_FLOAT_TOLERANCE * max(1.0, abs(med)):
                 effect = min(effect, SIM_MAD_MULTIPLE * mad)
         if abs(z) >= Z_THRESHOLD and abs(value - med) >= effect:
             result.findings.append(Finding(metric, value, med, spread, round(z, 1), verdict or _verdict(metric, value - med)))

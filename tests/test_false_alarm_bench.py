@@ -71,6 +71,32 @@ def test_bad_file_is_skipped_and_listed(tmp_path, monkeypatch):
     assert "SKIPPED run07.BIN: ValueError: corrupt log" in fab.summary_text(r)
 
 
+def test_mixed_vehicle_baseline_is_recorded_not_raised():
+    # compare() raises Incomparable when the baseline mixes vehicle types. The bench must record it and keep going.
+    mixed = [fs("b0")] + [fs(f"b{i}", armed=244.0 + JITTER[i]) for i in range(1, 6)]
+    mixed[0] = FlightSummary(source="b0.BIN", vehicle="ArduRover", mav_type=10, firmware="b0",
+                             metrics={"armed_time_s": 244.0}, events={"x": 1})
+    r = fab.evaluate(mixed, [("c.BIN", fs("c"))], sim=False)
+    assert r["held_out"] == 0 and r["flagged"] == 0
+    assert r["incomparable"] and r["incomparable"][0]["file"] == "c.BIN"
+    assert "mixes vehicles" in r["incomparable"][0]["error"]
+
+
+def test_main_writes_json_when_baseline_mixes_vehicles(tmp_path, monkeypatch, capsys):
+    for i in range(8):
+        (tmp_path / f"run{i:02d}.BIN").write_bytes(b"x")
+    def fake(p):
+        i = int(Path(p).stem[3:])
+        veh = "ArduRover" if i == 0 else "ArduCopter"
+        return FlightSummary(source=f"run{i:02d}.BIN", vehicle=veh, mav_type=2, firmware=f"r{i}",
+                             metrics={"armed_time_s": 244.0 + JITTER[i]}, events={"x": 1})
+    monkeypatch.setattr(fab, "summarize", fake)
+    out = tmp_path / "o.json"
+    assert fab.main([str(tmp_path), "--out", str(out)]) == 0
+    assert out.exists()
+    assert "INCOMPARABLE" in capsys.readouterr().out
+
+
 def test_main_writes_json(tmp_path, monkeypatch, capsys):
     for i in range(8):
         (tmp_path / f"run{i:02d}.BIN").write_bytes(b"x")
