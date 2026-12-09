@@ -193,7 +193,11 @@ def compare(candidate: FlightSummary, baseline: list[FlightSummary], sim: bool =
         z = (value - med) / spread
         effect = MIN_EFFECT.get(metric, 1)
         if sim:
-            effect = min(effect, SIM_MAD_MULTIPLE * statistics.median(abs(v - med) for v in history))
+            # A baseline whose values are all equal has MAD 0. Then keep the physical floor: a 0 floor would
+            # flag any change at all (e.g. 0.02 -> 0.03 on a metric that never moved).
+            mad = statistics.median(abs(v - med) for v in history)
+            if mad > 0:
+                effect = min(effect, SIM_MAD_MULTIPLE * mad)
         if abs(z) >= Z_THRESHOLD and abs(value - med) >= effect:
             result.findings.append(Finding(metric, value, med, spread, round(z, 1), verdict or _verdict(metric, value - med)))
 
@@ -229,6 +233,6 @@ def compare(candidate: FlightSummary, baseline: list[FlightSummary], sim: bool =
     return result
 
 
-def scan(runs: list[FlightSummary]) -> list[Comparison]:
+def scan(runs: list[FlightSummary], sim: bool = False) -> list[Comparison]:
     """Leave-one-out over a history: which run is the odd one out against all the others?"""
-    return [compare(run, runs[:i] + runs[i + 1:]) for i, run in enumerate(runs)]
+    return [compare(run, runs[:i] + runs[i + 1:], sim=sim) for i, run in enumerate(runs)]

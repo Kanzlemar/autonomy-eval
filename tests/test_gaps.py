@@ -49,6 +49,25 @@ def test_sim_floor_flags_the_same_change():
     assert any(f.metric == "vibe_p95" for f in result.findings)
 
 
+def _var_run(label: str, var: float) -> FlightSummary:
+    return FlightSummary(source=f"{label}.bin", vehicle="ArduRover", mav_type=10, firmware=label,
+                         metrics={"ekf_vel_var_p95": var, "armed_time_s": 100.0})
+
+
+def test_sim_floor_keeps_physical_floor_when_baseline_is_identical():
+    # MAD is 0 when every baseline value is equal. Before the fix, the sim floor fell to 0 and a change
+    # of 0.01 on a metric that never moved was flagged; it must stay blocked by MIN_EFFECT (0.05 here).
+    baseline = [_var_run(f"b{i}", 0.02) for i in range(4)]
+    candidate = _var_run("c", 0.03)
+    assert not any(f.metric == "ekf_vel_var_p95" for f in cmp_mod.compare(candidate, baseline, sim=True).findings)
+
+
+def test_sim_floor_still_flags_a_large_change_when_baseline_is_identical():
+    baseline = [_var_run(f"b{i}", 0.02) for i in range(4)]
+    candidate = _var_run("c", 0.30)
+    assert any(f.metric == "ekf_vel_var_p95" for f in cmp_mod.compare(candidate, baseline, sim=True).findings)
+
+
 def test_identical_run_is_not_flagged_in_either_mode():
     baseline = [_run("b1", 0.05), _run("b2", 0.06), _run("b3", 0.04), _run("b4", 0.05)]
     candidate = _run("c", 0.05)

@@ -122,8 +122,8 @@ without `SIM_VIB_FREQ_*` it adds nothing, which is why an earlier version of thi
 |---|---|---|
 | step response (`step-check`) | overshoot, settling time, steady-state error of GUIDED position steps | **0/15** detected across `PSC_POSXY_P` 0.2–2.0. Steady-state error is the only metric that moves with gain, and it stays under the 0.1 m floor until gain 0.2. Now **information only**: `step-check` always exits 0. |
 | stability margins (`sysid-check`) | gain and phase margin of the roll-rate loop from a SystemID chirp | baseline (4 flights): phase margin 38–41°, gain margin 9.0–9.3 dB. Roll gain 0.4 (3 flights): gain margin about 0 dB, phase margin about −92°. **3/3** flagged, 0 false alarms. |
-| estimator consistency (`nees-check`) | EKF normalized estimation error (NEES) against SITL truth, core 0 only | 0 false alarms in leave-one-out. Did **not** detect the altitude-sinusoid fault at 2 m or 4 m (0/3 each): vertical NEES stays at about 0.10 in every flight. Horizontal NEES is noisy (0.1–0.8 at baseline). An earlier version reported detection, but it mixed in a second EKF core and was wrong. |
-| innovation health (`nees-check`, same flights) | p95 of the EKF's innovations (measurement minus prediction) | 0 false alarms. Did **not** detect the altitude-sinusoid fault at 2 m or 4 m (0/3 each). |
+| estimator consistency (`nees-check`) | EKF normalized estimation error (NEES) against SITL truth, core 0 only | 0 false alarms in leave-one-out. Did **not** detect the vertical GPS altitude-noise fault at 2 m or 4 m (0/3 each): vertical NEES stays at about 0.10 in every flight. Horizontal NEES is noisy (0.1–0.8 at baseline). An earlier version reported detection, but it mixed in a second EKF core and was wrong. |
+| innovation health (`nees-check`, same flights) | p95 of the EKF's innovations (measurement minus prediction) | 0 false alarms. Did **not** detect the vertical GPS altitude-noise fault at 2 m or 4 m (0/3 each). |
 
 The step-response gate was built to catch controller-gain changes, and at the floors above it caught none
 of the 15 faulted flights. The position-error gate already catches weak position gain (9/9, above), so the
@@ -299,8 +299,8 @@ written.
   so the angle loop's feedback is inside the measured response. Angle feedback matters most at low frequency, so
   the crossover estimate is closest to the rate loop. A pure rate-loop margin would need the angle loop disabled,
   which this check does not do. The phase is anchored at its lowest-frequency value (the principal angle).
-- **Estimator checks did not catch the fault we injected, and that fault was mislabelled.** `SIM_GPS_NOISE` adds a
-  vertical sinusoid to the simulated GPS altitude only (`libraries/SITL/SIM_GPS.cpp:367`), not horizontal noise.
+- **Estimator checks did not catch the vertical GPS altitude-noise fault, and the fault's name was misleading.** `SIM_GPS_NOISE` adds a
+  vertical sinusoid to the simulated GPS altitude only (`libraries/SITL/SIM_GPS.cpp`, the `noise_vertical` term in the altitude update), not horizontal noise.
   Neither NEES nor innovation health flagged it at 2 m or 4 m. Horizontal GPS velocity error (`SIM_GPS_VERR_X=1`
   and `SIM_GPS_VERR_Y=1`) is flagged by `check` in all 3 runs, and again on the landing-end script (velocity variance p95 0.33 vs 0.02). `nees-check` on run 1 shows velocity NEES 1.85 and 1.32
   vs baseline 0.10 and 0.06, and velocity innovation p95 0.73 vs 0.04. Baseline false-alarm rate, leave-one-out on the 6 landing-end baseline flights (`v6-base`): `ekf_vel_var_p95` is 0.02 in every run, and `check` flags 0 of 6 (all metrics within the normal range). That is 0/6, which bounds the rate only loosely: 95% upper bound about 39%. A single-metric flag from `triage`
