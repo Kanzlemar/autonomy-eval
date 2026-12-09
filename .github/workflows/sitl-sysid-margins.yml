@@ -81,7 +81,8 @@ jobs:
           python-version: "3.12"
 
       - name: Install host dependencies
-        run: pip install pymavlink numpy
+        # scipy is needed by sysid_margins (imported inside margins.py); the flight jobs do not need it
+        run: pip install pymavlink numpy scipy
 
       - name: Download the base logs
         uses: actions/download-artifact@v4
