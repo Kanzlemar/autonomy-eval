@@ -151,6 +151,21 @@ def test_unreadable_baseline_file_stops_the_run(tmp_path, monkeypatch):
     assert r["skipped"] == [{"file": "run02.BIN", "error": "ValueError: corrupt log"}]
 
 
+def test_percentile_is_nearest_rank():
+    assert fab.percentile([0.1, 0.2, 0.3, 0.4, 0.5], 0.9) == 0.5
+    assert fab.percentile([0.1, 0.2, 0.3, 0.4, 0.5], 0.5) == 0.3
+    assert fab.percentile([0.7], 0.9) == 0.7
+
+
+def test_random_baselines_are_seeded_and_bounded():
+    readable = [(f"run{i}.BIN", fs(f"r{i}", armed=244.0 + JITTER[i % len(JITTER)] + (60.0 if i == 9 else 0.0)))
+                for i in range(10)]
+    a = fab.random_baseline_rates(readable, trials=5, seed=7, sim=False)
+    b = fab.random_baseline_rates(readable, trials=5, seed=7, sim=False)
+    assert a == b and len(a) == 5
+    assert all(0.0 <= r <= 1.0 for r in a)
+
+
 def test_summary_shows_incomparable_count(tmp_path, monkeypatch):
     mixed = [fs("b0")] + [fs(f"b{i}", armed=244.0 + JITTER[i]) for i in range(1, 6)]
     mixed[0] = FlightSummary(source="b0.BIN", vehicle="ArduRover", mav_type=10, firmware="b0",

@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import random
 import re
 import sys
 from collections import Counter
@@ -73,12 +74,36 @@ def evaluate(baseline, candidates, sim: bool) -> dict:
             "incomparable": incomparable}
 
 
+def random_baseline_rates(readable: list, trials: int, seed: int, sim: bool) -> list[float]:
+    """Flag rate for `trials` random 6-flight baselines drawn from the batch; the rest of the batch is held out.
+
+    The held-out sets overlap between trials, so the rates are not independent. Read the mean and the 90th
+    percentile as an estimate, not as a bound.
+    """
+    rng = random.Random(seed)
+    rates = []
+    for _ in range(trials):
+        picked = set(rng.sample(range(len(readable)), BASELINE_N))
+        base = [readable[i][1] for i in sorted(picked)]
+        held = [readable[i] for i in range(len(readable)) if i not in picked]
+        r = evaluate(base, held, sim)
+        if r["held_out"]:
+            rates.append(r["flagged"] / r["held_out"])
+    return rates
+
+
+def percentile(xs: list[float], q: float) -> float:
+    """Nearest-rank percentile, q in (0, 1]."""
+    s = sorted(xs)
+    return s[max(0, math.ceil(q * len(s)) - 1)]
+
+
 def _natural_key(p: Path) -> list:
     """run2 sorts before run10: digit runs compare as numbers, not as text."""
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", p.name)]
 
 
-def run(directory: Path) -> dict:
+def run(directory: Path, random_baselines: int = 0, seed: int = 1) -> dict:
     files = sorted((p for p in directory.iterdir() if p.is_file() and p.suffix.lower() == ".bin"),
                    key=_natural_key)
     ordered, skipped = [], []          # (name, summary or None), in name order; None keeps the file's slot
@@ -103,6 +128,17 @@ def run(directory: Path) -> dict:
     candidates = [(n, s) for n, s in ordered[BASELINE_N:] if s is not None]
     for label, sim in (("sim=False", False), ("sim=True", True)):
         result["modes"][label] = evaluate(baseline, candidates, sim)
+    if random_baselines:
+        readable = [(n, s) for n, s in ordered if s is not None]
+        result["random_baselines"] = {}
+        for label, sim in (("sim=False", False), ("sim=True", True)):
+            rates = random_baseline_rates(readable, random_baselines, seed, sim)
+            result["random_baselines"][label] = {
+                "trials": len(rates),
+                "mean": sum(rates) / len(rates) if rates else None,
+                "p90": percentile(rates, 0.9) if rates else None,
+                "rates": rates,
+            }
     return result
 
 
@@ -120,6 +156,10 @@ def summary_text(result: dict) -> str:
             lines.append("  findings per metric: " + ", ".join(f"{k}={v}" for k, v in m["findings_per_metric"].items()))
         for s in m.get("incomparable", []):
             lines.append(f"INCOMPARABLE {s['file']} ({label}): {s['error']}")
+    for label, rr in result.get("random_baselines", {}).items():
+        if rr["mean"] is not None:
+            lines.append(f"{label} random baselines: trials={rr['trials']} mean flag rate={rr['mean']:.3f} "
+                         f"90th percentile={rr['p90']:.3f} (overlapping held-out sets: an estimate, not a bound)")
     if result.get("skipped"):
         lines.append(f"NOTE: {len(result['skipped'])} file(s) could not be read and are not counted in held-out")
     for s in result["skipped"]:
@@ -131,8 +171,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("directory", type=Path)
     ap.add_argument("--out", type=Path, default=Path("false_alarms.json"))
+    ap.add_argument("--random-baselines", type=int, default=0,
+                    help="also estimate the flag rate over this many random 6-flight baselines (0 = off)")
+    ap.add_argument("--seed", type=int, default=1, help="seed for --random-baselines")
     args = ap.parse_args(argv)
-    result = run(args.directory)
+    result = run(args.directory, args.random_baselines, args.seed)
     args.out.write_text(json.dumps(result, indent=1))
     print(summary_text(result))
     print(f"wrote {args.out}")
