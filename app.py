@@ -5,6 +5,8 @@
 from __future__ import annotations
 
 import json
+import sys
+import traceback
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,7 +22,12 @@ from autonomy_eval.compare import MIN_BASELINE, Comparison, Incomparable, scan, 
 from autonomy_eval.metrics import METRIC_SERIES, FlightSummary, load, timeline, timeline_band
 from autonomy_eval.report import LABELS, SEVERITY
 from autonomy_eval import batch, flightdata
+from autonomy_eval import sysid_check
 from autonomy_eval.health import timing_health
+
+# the false-alarm bench lives in scripts/ (it is also a command); the page reuses its functions
+sys.path.insert(0, str(Path(__file__).parent / "scripts"))
+import false_alarm_bench as fab  # noqa: E402
 from autonomy_eval.privacy import memo, read_in_temp, temp_folder, uploads_enabled, wipe
 from autonomy_eval.signals import arm_time, list_signals, read_signal
 
@@ -731,9 +738,10 @@ def stat_cards(regressed: int, changed: int, ok: int, total: int) -> None:
 
 
 def results_section(runs: list[FlightSummary], key: str, default_metric: str | None = None,
-                    public: bool = True) -> None:
-    """public=True only for the bundled example histories. Anything uploaded passes public=False."""
-    results = scan(runs)
+                    public: bool = True, sim: bool = False) -> None:
+    """public=True only for the bundled example histories. Anything uploaded passes public=False.
+    sim=True is the SITL profile of --sim (experimental)."""
+    results = scan(runs, sim=sim)
     df = scan_table(results)
     counts = {s: sum(status(c) == s for c in results) for s in ("REGRESSED", "changed", "ok")}
     worst = next((c.candidate.label for c in results if c.failed), results[0].candidate.label)
@@ -772,9 +780,10 @@ st.html(
     '<p class="ae-facts">ArduPilot CI history · 2 vehicles · 8 builds each</p>'
 )
 st.markdown(f"[Source on GitHub ↗]({REPO})")
-st.html('<p class="ae-keys">Press 1, 2 or 3 to switch tabs</p>')
+st.html('<p class="ae-keys">Press 1 to 5 to switch tabs</p>')
 
-tab_ci, tab_upload, tab_checks = st.tabs(["Example result", "Check your logs", "Check one flight"])
+tab_ci, tab_upload, tab_checks, tab_margin, tab_bench = st.tabs(
+    ["Example result", "Check your logs", "Check one flight", "Margin batch", "False-alarm bench"])
 
 with tab_ci:
     st.markdown(
@@ -822,6 +831,9 @@ with tab_upload:
     consent = uploads_enabled() and st.checkbox(CONSENT_TEXT, key="consent-upload")
     files = (st.file_uploader("Flight logs", type=["tlog", "bin", "ulg", "json"], accept_multiple_files=True)
              if consent else None)
+    upload_sim = st.checkbox("These are simulated (SITL) logs: use the experimental --sim rule", key="upload-sim",
+                             help="Same as the command line's --sim. Its false-alarm rate is measured by the "
+                                  "false-alarm bench tab.")
     # A removed file must not leave its results behind, so forget them whenever the set of files changes.
     # file_id changes with every upload, so replacing a file with another of the same name also clears results.
     names = tuple(sorted((f.name, f.file_id) for f in files or []))
@@ -883,7 +895,7 @@ with tab_upload:
             st.warning(f"Upload more than {MIN_BASELINE} logs of this vehicle to compare them. Each log's own numbers are below.")
             st.dataframe(log_numbers(group))
             continue
-        results_section(group, key=f"upload-{vehicle}-{mav_type}", public=False)
+        results_section(group, key=f"upload-{vehicle}-{mav_type}", public=False, sim=upload_sim)
     bins = [f for f in (files or []) if f.name.lower().endswith(".bin")]
     if bins:
         signal_section(bins)
@@ -930,8 +942,9 @@ with tab_checks:
             if consent_check else [])
     want_triage = st.checkbox("Also judge whether a flagged result is real or just noise", value=True,
                               key="chk-triage")
+    check_sim = st.checkbox("These are simulated (SITL) flights: use the experimental --sim rule", key="chk-sim")
     # Drop the shown result whenever the chosen files change, not only when the candidate is removed.
-    inputs = (cand.file_id if cand else None, tuple(f.file_id for f in base), want_triage)
+    inputs = (cand.file_id if cand else None, tuple(f.file_id for f in base), want_triage, check_sim)
     if st.session_state.get("chk-inputs") != inputs:
         st.session_state.pop("chk-result-upload", None)
         st.session_state["chk-inputs"] = inputs
@@ -950,13 +963,16 @@ with tab_checks:
                 p.write_bytes(f.getvalue())
                 paths.append(str(p))
             try:
-                outcome = run_check(kind, paths[0], paths[1:], triage=want_triage)
+                outcome = run_check(kind, paths[0], paths[1:], triage=want_triage, sim=check_sim)
             except Exception as e:  # a corrupt or unsupported log should not take the page down
-                outcome = CheckOutcome(error=f"These logs could not be read: {e}")
+                outcome = CheckOutcome(error=f"These logs could not be read: {e}", details=traceback.format_exc())
         st.session_state["chk-result-upload"] = (outcome, kind)
     if "chk-result-upload" in st.session_state:
         shown_outcome, shown_kind = st.session_state["chk-result-upload"]
         show_check(shown_outcome, shown_kind)
+        if shown_outcome.details:   # the page's version of the command line's --debug
+            with st.expander("Technical details"):
+                st.code(shown_outcome.details)
 
     with st.expander("Why the telemetry and onboard logs differ"):
         st.markdown(
@@ -970,8 +986,102 @@ with tab_checks:
             {"": "lowest battery (V)", "boat .bin": 11.90, "boat .tlog": 11.90, "rover .bin": 12.53, "rover .tlog": 12.53},
             {"": "in-flight mode changes", "boat .bin": 0, "boat .tlog": 0, "rover .bin": 17, "rover .tlog": 17},
         ]).style.hide(axis="index"))
+        st.caption("Saved output from a past run, not a live check.")
         st.markdown(
             "Where they disagree, the cause is known: DataFlash stores EKF variances at 0.01 resolution; "
             "the `.bin` catches a half-second arm/disarm that 1 Hz telemetry misses; and DataFlash has error "
             f"records telemetry doesn't carry. [Full output]({REPO}/blob/main/docs/cross-format-check.txt)"
         )
+
+with tab_margin:
+    st.markdown(
+        "The stability floors (5° phase margin, 1 dB gain margin) applied to a whole batch: unmodified-Copter "
+        "SystemID chirps as the baseline, and chirps from each fault level. Same as "
+        "`python -m autonomy_eval.sysid_check`."
+    )
+    consent_margin = uploads_enabled() and st.checkbox(CONSENT_TEXT, key="consent-margin")
+    base_files = (st.file_uploader("Unmodified Copter chirps (.bin, at least 3)", type=["bin"],
+                                   accept_multiple_files=True, key="mg-base") if consent_margin else None)
+    level_files = (st.file_uploader("Fault-level chirps (.bin)", type=["bin"],
+                                    accept_multiple_files=True, key="mg-level") if consent_margin else None)
+    if consent_margin and base_files and level_files and st.button("Check the margins", type="primary",
+                                                                   key="mg-run"):
+        with st.spinner("Measuring margins..."), temp_folder() as tmp:
+            for folder, files in (("base", base_files), ("level", level_files)):
+                d = tmp / folder
+                d.mkdir()
+                for f in files:
+                    (d / Path(f.name).name).write_bytes(f.getvalue())
+            try:
+                report, problems = sysid_check.summarize(sysid_check.load(tmp))
+                st.session_state["mg-result"] = (report, problems, None, None)
+            except Exception as e:  # a corrupt log should not take the page down
+                st.session_state["mg-result"] = (None, [], f"{type(e).__name__}: {e}", traceback.format_exc())
+    if "mg-result" in st.session_state:
+        report, problems, error, details = st.session_state["mg-result"]
+        if error:
+            st.error(f"The margins could not be measured: {error}")
+        else:
+            b = report["baseline"]
+            st.write(f"Baseline ({b['n']} flights): phase margin {b['pm_deg']}°, gain margin {b['gm_db']} dB. "
+                     "Floors: 5° and 1 dB.")
+            rows = []
+            for name, e in report["levels"].items():
+                if "pm_deg" not in e:
+                    rows.append({"level": name, "flights": e["n"], "unmeasurable": e["unmeasurable"]})
+                    continue
+                rows.append({"level": name, "flights": e["n"], "phase drop (°)": e["pm_drop_deg"],
+                             "phase separation (°)": e["pm_separation_deg"], "phase moved": e["pm_moved"],
+                             "gain drop (dB)": e["gm_drop_db"], "gain separation (dB)": e["gm_separation_db"],
+                             "gain moved": e["gm_moved"], "unmeasurable": e["unmeasurable"]})
+            st.dataframe(pd.DataFrame(rows), hide_index=True)
+            st.caption("Separation: the smallest baseline value minus the largest fault value. A margin counts as moved "
+                       "when its drop or its separation reaches the floor.")
+            for p in problems:
+                st.warning(p)
+        if details:
+            with st.expander("Technical details"):
+                st.code(details)
+
+with tab_bench:
+    st.markdown(
+        "The false-alarm bench: the first six flights of a batch are a frozen baseline and the rest are held out. "
+        "It counts the healthy held-out flights the CI gate would fail. Same as `scripts/false_alarm_bench.py`."
+    )
+    consent_bench = uploads_enabled() and st.checkbox(CONSENT_TEXT, key="consent-bench")
+    batch_files = (st.file_uploader("Batch of flights (.bin, at least 8)", type=["bin"],
+                                    accept_multiple_files=True, key="fa-batch") if consent_bench else None)
+    c1, c2 = st.columns(2)
+    random_n = c1.number_input("Random baselines to estimate (0 = off)", min_value=0, max_value=100, value=0,
+                               step=10, key="fa-random")
+    seed = c2.number_input("Seed for the random baselines", min_value=0, value=1, step=1, key="fa-seed")
+    if consent_bench and batch_files and st.button("Run the bench", type="primary", key="fa-run"):
+        with st.spinner("Scoring the batch..."), temp_folder() as tmp:
+            d = tmp / "batch"
+            d.mkdir()
+            for f in batch_files:
+                (d / Path(f.name).name).write_bytes(f.getvalue())
+            try:
+                st.session_state["fa-result"] = (fab.run(d, random_baselines=int(random_n), seed=int(seed)), None, None)
+            except Exception as e:  # a corrupt log should not take the page down
+                st.session_state["fa-result"] = (None, f"{type(e).__name__}: {e}", traceback.format_exc())
+    if "fa-result" in st.session_state:
+        result, error, details = st.session_state["fa-result"]
+        if error:
+            st.error(f"The bench could not run: {error}")
+        elif result.get("error"):
+            st.error(result["error"])
+        else:
+            for label, m in result["modes"].items():
+                bound = "n/a" if m["upper_bound_95"] is None else f"{m['upper_bound_95']:.3f}"
+                st.write(f"**{label}**: held out {m['held_out']}, flagged {m['flagged']}, "
+                         f"incomparable {len(m['incomparable'])}, 95% upper bound on the false-alarm rate {bound}.")
+            for label, rr in result.get("random_baselines", {}).items():
+                if rr["mean"] is not None:
+                    st.write(f"**{label}**, {rr['trials']} random baselines: mean {rr['mean']:.1%}, "
+                             f"90th percentile {rr['p90']:.1%}. These sets overlap, so this is an estimate, not a bound.")
+            for s in result["skipped"]:
+                st.warning(f"Could not read {s['file']}: {s['error']}")
+        if details:
+            with st.expander("Technical details"):
+                st.code(details)

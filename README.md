@@ -136,9 +136,16 @@ step metrics are reported for information only. Lowering the steady-state floor 
 pip install -e ".[demo,sysid]" && streamlit run app.py
 ```
 
-Four tabs: the CI result above with a chart of each metric across builds, an upload box for your
-own `.tlog` / `.bin` logs, the stability and estimator checks (`sysid-check`, `nees-check`, `step-check`,
-and triage) on your own `.bin` logs or on sample flights from the [sample-logs-v1 release](https://github.com/rkb32/autonomy-eval/releases/tag/sample-logs-v1), and the cross-format check. It runs the same code as the CLI.
+Five tabs. **Example result**: the CI result above, with a chart of each metric across builds. **Check your
+logs**: an upload box for your own `.tlog` / `.bin` / `.ulg` / `.json` logs, with a switch for the experimental
+`--sim` rule. **Check one flight**: the stability and estimator checks (`sysid-check`, `nees-check`,
+`step-check`, and triage) on your own `.bin` logs or on sample flights from the
+[sample-logs-v1 release](https://github.com/rkb32/autonomy-eval/releases/tag/sample-logs-v1), with the same `--sim`
+switch. Under it, a saved table of the cross-format check: a past run's output, not a live check. **Margin batch**:
+the 5° / 1 dB floors applied to a whole batch of baseline and fault-level chirps (`python -m autonomy_eval.sysid_check`).
+**False-alarm bench**: the bench on a batch you upload, with an optional random-baseline estimate. The page runs the
+same functions as the CLI, except for the saved cross-format table. Technical details appear in a panel when a
+check fails unexpectedly; that is the page's `--debug`.
 
 ## Run it
 
