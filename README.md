@@ -300,7 +300,7 @@ written.
   the crossover estimate is closest to the rate loop. A pure rate-loop margin would need the angle loop disabled,
   which this check does not do. The phase is anchored at its lowest-frequency value (the principal angle).
 - **Estimator checks did not catch the vertical GPS altitude-noise fault, and the fault's name was misleading.** `SIM_GPS_NOISE` adds a
-  vertical sinusoid to the simulated GPS altitude only (`libraries/SITL/SIM_GPS.cpp`, the `noise_vertical` term in the altitude update), not horizontal noise.
+  vertical sinusoid to the simulated GPS altitude only (pinned Copter-4.6.2: `libraries/SITL/SIM_GPS.cpp:367`, `_sitl->gps_noise`; on master the term is named `noise_vertical`), not horizontal noise.
   Neither NEES nor innovation health flagged it at 2 m or 4 m. Horizontal GPS velocity error (`SIM_GPS_VERR_X=1`
   and `SIM_GPS_VERR_Y=1`) is flagged by `check` in all 3 runs, and again on the landing-end script (velocity variance p95 0.33 vs 0.02). `nees-check` on run 1 shows velocity NEES 1.85 and 1.32
   vs baseline 0.10 and 0.06, and velocity innovation p95 0.73 vs 0.04. Baseline false-alarm rate, leave-one-out on the 6 landing-end baseline flights (`v6-base`): `ekf_vel_var_p95` is 0.02 in every run, and `check` flags 0 of 6 (all metrics within the normal range). That is 0/6, which bounds the rate only loosely: 95% upper bound about 39%. A single-metric flag from `triage`

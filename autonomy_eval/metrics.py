@@ -187,7 +187,7 @@ def summarize_records(records: Iterable[Record], source: str) -> FlightSummary:
         # 58 of 60 SITL flights log "Mission: 1 Takeoff" twice, 2.5 ms apart. That is one event. Counting both
         # made the exact-count check flag the two flights that logged it once.
         prev = last_counted.get(x.text)
-        if prev is None or x.t - prev >= DUPLICATE_WINDOW_S:
+        if prev is None or abs(x.t - prev) >= DUPLICATE_WINDOW_S:
             events[key] += 1
             last_counted[x.text] = x.t
         if key not in event_first:

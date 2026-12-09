@@ -52,7 +52,7 @@ def _bisect_check(result, baseline, do_it: bool):
 
 
 SIM_NOTE = ("PROFILE: SITL, experimental (--sim): the effect floor is capped at 10 baseline MADs. "
-            "Its false-alarm rate is not measured yet.")
+            "Its false-alarm rate is measured by scripts/false_alarm_bench.py.")
 
 
 def cmd_check(args) -> int:

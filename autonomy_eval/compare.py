@@ -37,7 +37,7 @@ ABS_FLOOR = 1e-3
 MIN_BASELINE = 3
 # Simulated baselines are far quieter than real hardware, so the absolute floors can hide mild faults.
 # With sim=True a change must exceed this many baseline median-absolute-deviations (or the floor, if
-# smaller). A heuristic: its false-alarm rate on simulated baselines is not yet measured.
+# smaller). A heuristic: its false-alarm rate on simulated baselines is measured by scripts/false_alarm_bench.py.
 SIM_MAD_MULTIPLE = 10.0
 # A MAD below this (relative to the median's size) is float rounding, not spread: treat it as 0. Values that
 # are equal up to rounding (e.g. 0.30000000000000004 and 0.3) give a MAD near 1e-16, which would otherwise

@@ -38,3 +38,9 @@ def test_same_message_at_different_times_counts_each_time():
 def test_duplicate_does_not_change_the_flight_count():
     s = _flight([Text(10.0, 6, "Mission: 1 Takeoff"), Text(10.0, 6, "Mission: 1 Takeoff")])
     assert s.metrics["flights"] == 1.0
+
+
+def test_timestamp_going_backwards_is_a_new_event():
+    # A time reset inside one log (e.g. a reboot) must not suppress a later repeat as a duplicate.
+    s = _flight([Text(12.0, 6, "Mission: 1 Takeoff"), Text(10.0, 6, "Mission: 1 Takeoff")])
+    assert s.events[TAKEOFF] == 2

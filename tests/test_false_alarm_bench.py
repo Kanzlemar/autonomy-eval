@@ -69,6 +69,21 @@ def test_bad_file_is_skipped_and_listed(tmp_path, monkeypatch):
     assert len(r["baseline"]) == 6
     assert r["modes"]["sim=False"]["held_out"] == 2     # run06, run08
     assert "SKIPPED run07.BIN: ValueError: corrupt log" in fab.summary_text(r)
+    assert "1 file(s) could not be read and are not counted in held-out" in fab.summary_text(r)
+
+
+def test_lowercase_extension_is_included_and_names_sort_numerically(tmp_path, monkeypatch):
+    names = ["run1.bin", "run10.BIN", "run2.BIN", "run3.BIN", "run4.BIN", "run5.BIN", "run6.BIN", "run7.BIN"]
+    for n in names:
+        (tmp_path / n).write_bytes(b"x")
+    seen = []
+    def fake(path):
+        seen.append(Path(path).name)
+        return fs("r", armed=244.0 + JITTER[len(seen) % len(JITTER)])
+    monkeypatch.setattr(fab, "summarize", fake)
+    fab.run(tmp_path)
+    # Baseline is the first six in numeric order: run1, run2, run3, run4, run5, run6. Then run7, run10 are held out.
+    assert seen == ["run1.bin", "run2.BIN", "run3.BIN", "run4.BIN", "run5.BIN", "run6.BIN", "run7.BIN", "run10.BIN"]
 
 
 def test_mixed_vehicle_baseline_is_recorded_not_raised():

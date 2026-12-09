@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -66,8 +67,14 @@ def evaluate(baseline, candidates, sim: bool) -> dict:
             "incomparable": incomparable}
 
 
+def _natural_key(p: Path) -> list:
+    """run2 sorts before run10: digit runs compare as numbers, not as text."""
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", p.name)]
+
+
 def run(directory: Path) -> dict:
-    files = sorted(directory.glob("*.BIN"), key=lambda p: p.name)
+    files = sorted((p for p in directory.iterdir() if p.is_file() and p.suffix.lower() == ".bin"),
+                   key=_natural_key)
     summaries, skipped = [], []
     for p in files:
         try:
@@ -99,6 +106,8 @@ def summary_text(result: dict) -> str:
             lines.append("  findings per metric: " + ", ".join(f"{k}={v}" for k, v in m["findings_per_metric"].items()))
         for s in m.get("incomparable", []):
             lines.append(f"INCOMPARABLE {s['file']} ({label}): {s['error']}")
+    if result.get("skipped"):
+        lines.append(f"NOTE: {len(result['skipped'])} file(s) could not be read and are not counted in held-out")
     for s in result["skipped"]:
         lines.append(f"SKIPPED {s['file']}: {s['error']}")
     return "\n".join(lines)
