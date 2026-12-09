@@ -305,6 +305,9 @@ written.
   fault level (roll gain 0.4) and four baseline flights. A later CI batch (run 48342111949: six baseline flights,
   roll gain 0.16, 0.20, 0.25, three flights each) moved the phase margin by 10–25° at every level. The gain margin
   moved by 1.04 dB at its worst 0.16 flight, right at the 1 dB floor, so that level is a borderline detection.
+  A second CI run (48411373534, same design) gave a 1.59 dB separation at 0.16, above the floor. Its baseline gain
+  margin was about 0.6 dB higher than the first run's, so the gain-margin floor is not stable across runs yet.
+  With three flights per level, neither run settles it.
   The floors are not validated against other faults.
 - **The margin is of the attitude cascade at the SystemID injection point, not of the rate loop alone.** ArduCopter
   adds the chirp to the rate target after the angle controller (`libraries/AC_AttitudeControl/AC_AttitudeControl_Multi.cpp:453`),
