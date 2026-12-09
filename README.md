@@ -294,8 +294,11 @@ written.
   signal, and its real-world fidelity is unverified. The 1.5 flights ended at the landing timeout without disarming. The 4 and 10 batches, old and rerun,
   all logged LAND_COMPLETE and disarmed about 0.5 s later, so their endings match.
   At motor 1.5 with `EK3_IMU_MASK=2` (EKF uses IMU1 only), 3 of 3 runs logged LAND_COMPLETE and disarmed 0.5 s later. The unmasked 1.5 flights (`EK3_IMU_MASK=3`, same sim parameters, 3 runs) never disarmed, and none logged LAND_COMPLETE (one logged LAND_MAYBE). That fits a lane-switch explanation, but the mechanism is not proven. The mask runs' vibration (3.47, 3.11, 3.11) is left out of the table because the mask changes the estimator's input.
-- **Stability-margin floors are a guess.** The 5° phase-margin and 1 dB gain-margin floors come from one
-  fault level and four baseline flights. They are not validated against other faults.
+- **Stability-margin floors are a guess.** The 5° phase-margin and 1 dB gain-margin floors were first set from one
+  fault level (roll gain 0.4) and four baseline flights. A later CI batch (run 48342111949: six baseline flights,
+  roll gain 0.16, 0.20, 0.25, three flights each) moved the phase margin by 10–25° at every level. The gain margin
+  moved by 1.04 dB at its worst 0.16 flight, right at the 1 dB floor, so that level is a borderline detection.
+  The floors are not validated against other faults.
 - **The margin is of the attitude cascade at the SystemID injection point, not of the rate loop alone.** ArduCopter
   adds the chirp to the rate target after the angle controller (`libraries/AC_AttitudeControl/AC_AttitudeControl_Multi.cpp:453`),
   so the angle loop's feedback is inside the measured response. Angle feedback matters most at low frequency, so
