@@ -119,3 +119,42 @@ def test_main_writes_json(tmp_path, monkeypatch, capsys):
     out = tmp_path / "o.json"
     assert fab.main([str(tmp_path), "--out", str(out)]) == 0
     assert out.exists() and "held-out=2" in capsys.readouterr().out
+
+
+def test_improvement_is_not_a_false_alarm():
+    # armed_time_s going down is "better" for this metric: the CI gate would not fail it, so the bench must not count it
+    r = fab.evaluate(baseline(), [("good.BIN", fs("good", armed=200.0))], sim=False)
+    assert r["flagged"] == 0 and r["held_out"] == 1
+    assert r["flights"][0]["findings"] == [] and r["flights"][0]["failed"] is False
+
+
+def test_new_alarming_message_is_a_false_alarm():
+    cand = fs("alarm")
+    cand.events = {"x": 1, "Crash: Disarming": 1}      # a message kind seen in flight, as summarize() records it
+    cand.severity = {"Crash: Disarming": 2}
+    r = fab.evaluate(baseline(), [("alarm.BIN", cand)], sim=False)
+    assert r["flagged"] == 1
+    assert r["flights"][0]["alarm_texts"] == ["Crash: Disarming"]
+
+
+def test_unreadable_baseline_file_stops_the_run(tmp_path, monkeypatch):
+    for i in range(9):
+        (tmp_path / f"run{i:02d}.BIN").write_bytes(b"x")
+    def fake(path):
+        if Path(path).name == "run02.BIN":
+            raise ValueError("corrupt log")
+        i = int(Path(path).stem[3:])
+        return fs(f"r{i}", armed=244.0 + JITTER[i])
+    monkeypatch.setattr(fab, "summarize", fake)
+    r = fab.run(tmp_path)
+    assert "run02.BIN" in r["error"] and r["modes"] == {}
+    assert r["skipped"] == [{"file": "run02.BIN", "error": "ValueError: corrupt log"}]
+
+
+def test_summary_shows_incomparable_count(tmp_path, monkeypatch):
+    mixed = [fs("b0")] + [fs(f"b{i}", armed=244.0 + JITTER[i]) for i in range(1, 6)]
+    mixed[0] = FlightSummary(source="b0.BIN", vehicle="ArduRover", mav_type=10, firmware="b0",
+                             metrics={"armed_time_s": 244.0}, events={"x": 1})
+    r = fab.evaluate(mixed, [("c.BIN", fs("c"))], sim=False)
+    result = {"directory": "d", "baseline": [], "skipped": [], "modes": {"sim=False": r}}
+    assert "incomparable=1" in fab.summary_text(result)

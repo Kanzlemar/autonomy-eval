@@ -2,7 +2,10 @@
 
 Input: a directory of runNN .BIN files (e.g. runs/g4). Sorted by name, the first 6 are a frozen
 baseline; the rest are held-out candidates. Each candidate is compared to the baseline with
-sim=False and sim=True. A flight is a false alarm if the comparison has any finding.
+sim=False and sim=True. A flight is a false alarm if the CI gate would fail it: a regression
+(Comparison.failed, the same rule as cli.py). Improvements, unchanged metrics and "changed" events are not
+false alarms. Incomparable flights are counted apart and left out of the rate. An unreadable file among the
+first 6 stops the run: the baseline is never shifted.
 
   python scripts/false_alarm_bench.py runs/g4 --out false_alarms.json
 """
@@ -52,15 +55,18 @@ def evaluate(baseline, candidates, sim: bool) -> dict:
     flights, per_metric, flagged, incomparable = [], Counter(), 0, []
     for name, cand in candidates:
         try:
-            metrics = [f.metric for f in compare(cand, baseline, sim=sim).findings]
+            cmp = compare(cand, baseline, sim=sim)
         except Incomparable as e:
             # e.g. the baseline mixes vehicle types. Record it and keep the rest of the run.
             incomparable.append({"file": name, "error": str(e)})
             continue
-        if metrics:
+        # The CI gate's rule (cli.py): a worse metric, or a new alarming message.
+        reasons = [f.metric for f in cmp.regressions] + ["new_alarm"] * len(cmp.new_alarms)
+        if cmp.failed:
             flagged += 1
-        per_metric.update(metrics)
-        flights.append({"file": name, "findings": metrics})
+        per_metric.update(reasons)
+        flights.append({"file": name, "findings": reasons, "failed": cmp.failed,
+                        "alarm_texts": [m.text for m in cmp.new_alarms]})
     n = len(flights)
     return {"sim": sim, "held_out": n, "flagged": flagged, "upper_bound_95": upper_bound(flagged, n),
             "findings_per_metric": dict(sorted(per_metric.items())), "flights": flights,
@@ -75,19 +81,26 @@ def _natural_key(p: Path) -> list:
 def run(directory: Path) -> dict:
     files = sorted((p for p in directory.iterdir() if p.is_file() and p.suffix.lower() == ".bin"),
                    key=_natural_key)
-    summaries, skipped = [], []
+    ordered, skipped = [], []          # (name, summary or None), in name order; None keeps the file's slot
     for p in files:
         try:
-            summaries.append((p.name, summarize(p)))
+            ordered.append((p.name, summarize(p)))
         except Exception as e:
             skipped.append({"file": p.name, "error": f"{type(e).__name__}: {e}"})
-    baseline = [s for _, s in summaries[:BASELINE_N]]
-    candidates = summaries[BASELINE_N:]
-    result = {"directory": str(directory), "baseline": [n for n, _ in summaries[:BASELINE_N]],
-              "skipped": skipped, "modes": {}}
-    if len(baseline) < BASELINE_N:
-        result["error"] = f"only {len(baseline)} usable baseline files, need {BASELINE_N}"
+            ordered.append((p.name, None))
+    head = ordered[:BASELINE_N]
+    unreadable_head = [n for n, s in head if s is None]
+    result = {"directory": str(directory), "baseline": [n for n, _ in head], "skipped": skipped, "modes": {}}
+    if len(head) < BASELINE_N:
+        result["error"] = f"only {len(head)} files, need {BASELINE_N} for the baseline"
         return result
+    if unreadable_head:
+        # An unreadable file would shift the baseline to the next file. Stop instead.
+        result["error"] = (f"baseline file(s) unreadable: {', '.join(unreadable_head)}; the baseline is the first "
+                           f"{BASELINE_N} files by name, so the run stops instead of shifting it")
+        return result
+    baseline = [s for _, s in head]
+    candidates = [(n, s) for n, s in ordered[BASELINE_N:] if s is not None]
     for label, sim in (("sim=False", False), ("sim=True", True)):
         result["modes"][label] = evaluate(baseline, candidates, sim)
     return result
@@ -101,6 +114,7 @@ def summary_text(result: dict) -> str:
         b = m["upper_bound_95"]
         bound = "n/a" if b is None else f"{b:.3f}"
         lines.append(f"{label}: held-out={m['held_out']} flagged={m['flagged']} "
+                     f"incomparable={len(m['incomparable'])} "
                      f"95% one-sided upper bound on false-alarm rate={bound}")
         if m["findings_per_metric"]:
             lines.append("  findings per metric: " + ", ".join(f"{k}={v}" for k, v in m["findings_per_metric"].items()))
