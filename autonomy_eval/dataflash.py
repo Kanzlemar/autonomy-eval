@@ -27,7 +27,8 @@ BANNER_RE = re.compile(r"^(ArduCopter|ArduPlane|ArduRover|ArduSub|Blimp|AntennaT
 RELAYED_RE = re.compile(r"^SRC=\d+/\d+:")
 
 # DataFlash text has no severity, so these keyword rules give the lines a regression gate should see.
-# Checked only against the rule's own unit tests, not against real .bin text (README "Known gaps").
+# Checked against unit tests and 254 real nominal SITL texts (about 20 message types; tests/test_text_severity_real.py).
+# No real failure text checked yet (README "Known gaps").
 TEXT_SEVERITY_RULES = [
     (re.compile(r"crash", re.I), CRITICAL),
     (re.compile(r"failsafe", re.I), WARNING),
@@ -53,8 +54,10 @@ FRAME_TYPES = {
     "ArduRover": {1: 10, 2: 11, 3: 10},                            # rover, boat, balancebot
     # Checked against ArduPilot source: AP_Motors_Class.h (frame numbers), AP_MotorsMatrix.cpp,
     # AP_MotorsTri.cpp, AP_MotorsSingle.cpp, AP_MotorsCoax.cpp, AP_MotorsHeli.cpp. The single-rotor frame
-    # reports COAXIAL, as the source does. Tailsitter (10) and scripted frames (15-17) stay unknown.
-    "ArduCopter": {1: 2, 2: 13, 3: 14, 4: 14, 5: 13, 6: 4, 7: 15, 8: 3, 9: 3, 11: 4, 12: 29, 13: 4, 14: 35},
+    # reports COAXIAL, as the source does. Tailsitter (10) sets MAV_TYPE_VTOL_DUOROTOR (19) in
+    # AP_MotorsTailsitter.cpp:51. Scripted frames (15-17) stay unknown: the script picks the type, and the
+    # firmware's fallback is QUADROTOR, which would be a guess here.
+    "ArduCopter": {1: 2, 2: 13, 3: 14, 4: 14, 5: 13, 6: 4, 7: 15, 8: 3, 9: 3, 10: 19, 11: 4, 12: 29, 13: 4, 14: 35},
 }
 DEFAULT_TYPES = {"ArduPlane": 1, "ArduSub": 12, "Blimp": 7}
 

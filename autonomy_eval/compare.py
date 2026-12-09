@@ -80,7 +80,7 @@ MIN_EFFECT = {
 }
 
 
-MAV_TYPES = {1: "fixed wing", 2: "quadcopter", 4: "helicopter", 10: "ground rover", 11: "surface boat",
+MAV_TYPES = {1: "fixed wing", 2: "quadcopter", 4: "helicopter", 10: "ground rover", 11: "surface boat", 19: "VTOL duorotor",
              12: "submarine", 13: "hexacopter", 14: "octocopter", 15: "tricopter", 20: "VTOL quadplane"}
 
 

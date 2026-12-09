@@ -274,8 +274,10 @@ written.
   the CI server overwrites `.bin` logs daily, so a `.bin` baseline has to be collected over days.
 - DataFlash text has no severity. In `.bin` logs, text gets a severity only from keyword rules
   (`text_severity` in `autonomy_eval/dataflash.py`, e.g. "crash", "failsafe", "error"). Chunked text is
-  joined before matching, and a test checks that on a real boot log. The keyword list is checked only by
-  unit tests, so a new warning worded differently still won't fail the build.
+  joined before matching, and a test checks that on a real boot log. The keyword list is checked against
+  254 distinct real nominal SITL texts, about 20 message types once numbers are removed (no false matches, `tests/test_text_severity_real.py`), and unit tests.
+  No real failure text has been checked, so a new warning worded differently still won't fail the build.
+  Recovery text also counts: "Radio failsafe cleared" is rated WARNING.
 - Validated on injected faults only. It has not yet caught a **confirmed** firmware regression in the wild; detection is validated
   against injected SITL faults of known size (table above), and the one CI anomaly it found traces
   to simulator nondeterminism.
@@ -284,7 +286,7 @@ written.
   under them — that's why the 0.4 roll-gain level isn't flagged. Whether floors should scale with
   the baseline is an open design question. A `sim=True` option (`compare` in `autonomy_eval/compare.py`)
   also checks each change against 10 baseline median-absolute-deviations. It uses whichever of that and the
-  absolute floor is smaller, so it can only lower the threshold. It is the `--sim` flag on `check`, `scan` and `triage`. Its false-alarm rate is measured by `scripts/false_alarm_bench.py`: on the largest SITL batch (93 held-out flights), the default check's 95% upper bound is 0.0499 (just under 5%) and `--sim`'s is 0.066.
+  absolute floor is smaller, so it can only lower the threshold. It is the `--sim` flag on `check`, `scan` and `triage`. Its false-alarm rate is measured by `scripts/false_alarm_bench.py`: on the largest SITL batch (93 held-out flights), the default check's 95% upper bound is 0.0499 (just under 5%) and `--sim`'s is 0.066. These bounds hold for one fixed 6-flight baseline. Averaged over random 6-flight baselines, `--sim` on that batch flagged about 8% (Opus review, unverified). On that batch, `armed_time_s` tracks the wind (correlation 0.99), so its flag comes from wind outside the baseline's range.
 - **Motor vibration is not benchmarked.** The accelerometer row (table above) reproduces: with `SIM_VIB_FREQ_X/Y/Z=100`,
   `SIM_ACC1_RND` 1.5, 4 and 10 give vibration p95 1.1, 2.92–2.93 and 7.31–7.32 m/s/s over 3 runs each, matching the 1.10, 2.92 and 7.30 in the table. The v2 batch set
   `SIM_VIB_MOT_MAX=100` without the frequency instead, and gave different values: 7.1–9.3 at `SIM_ACC1_RND=4` (3 runs: 9.32, 9.10, 7.14) and 16.8–23.5
@@ -310,8 +312,9 @@ written.
   by a measured negative margin.
 - **Step-response gate is information only** (see the table above). Its steady-state floor was not tuned.
 - Vehicle type for `.bin` logs comes from `FRAME_CLASS` for Rover and Copter frames in the table
-  (`autonomy_eval/dataflash.py`), checked against ArduPilot source. Copter tailsitter and scripted frames
-  stay unknown. Plane, Sub and Blimp get a fixed type from the firmware banner.
+  (`autonomy_eval/dataflash.py`), checked against ArduPilot source. Copter tailsitter (10) maps to MAV_TYPE 19
+  (`AP_MotorsTailsitter.cpp:51`). Copter scripted frames (15-17) stay unknown, because the script picks the type.
+  Plane, Sub and Blimp get a fixed type from the firmware banner.
 - `--bisect` only works when build labels are real ArduPilot git SHAs (not e.g. `.json` summaries
   saved under your own filenames), and matches commits by source directory, which can name a file
   in the right neighborhood whose actual change is unrelated (the bf080274 case above) -- worth a

@@ -186,17 +186,19 @@ def summarize_records(records: Iterable[Record], source: str) -> FlightSummary:
             continue
         # 58 of 60 SITL flights log "Mission: 1 Takeoff" twice, 2.5 ms apart. That is one event. Counting both
         # made the exact-count check flag the two flights that logged it once.
+        if key not in event_first:
+            start = next(a for a, b in flights if a - GRACE_S <= x.t <= b + GRACE_S)
+            event_first[key] = round(max(0.0, x.t - start), 1)
+        # Every counter below sits behind the same duplicate check. Otherwise "Radio failsafe" logged twice
+        # 2 ms apart counts once as an event and twice as a warning.
         prev = last_counted.get(x.text)
         if prev is None or abs(x.t - prev) >= DUPLICATE_WINDOW_S:
             events[key] += 1
             last_counted[x.text] = x.t
-        if key not in event_first:
-            start = next(a for a, b in flights if a - GRACE_S <= x.t <= b + GRACE_S)
-            event_first[key] = round(max(0.0, x.t - start), 1)
-        errors += level <= 3
-        warnings += level == 4
-        missions += x.text.startswith("Mission Complete")
-        waypoints += x.text.startswith(("Reached waypoint", "Reached command"))     # Rover/Plane, Copter
+            errors += level <= 3
+            warnings += level == 4
+            missions += x.text.startswith("Mission Complete")
+            waypoints += x.text.startswith(("Reached waypoint", "Reached command"))     # Rover/Plane, Copter
 
     xt, pe = series["xtrack"], series["pos_err"]
     raw = {

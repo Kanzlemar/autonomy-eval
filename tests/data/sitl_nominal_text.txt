@@ -1,0 +1,254 @@
+9d95d56260d546c39c2f837a918aff15
+ArduCopter V4.6.2 (1ebd4d99)
+Arm: Need Position Estimate
+Arming motors
+Disarming motors
+EKF3 IMU0 MAG0 in-flight yaw alignment complete
+EKF3 IMU0 is using GPS
+EKF3 IMU1 MAG0 in-flight yaw alignment complete
+EKF3 IMU1 is using GPS
+Frame: QUAD/PLUS
+GPS 1: probing for u-blox at 230400 baud
+Mission: 1 Takeoff
+Mission: 2 WP
+Mission: 3 WP
+Mission: 4 WP
+Mission: 5 WP
+Mission: 6 RTL
+New fence
+New mission
+New rally
+Param space used: 230/4096
+Param space used: 238/4096
+RC Protocol: SITL
+Reached command #2
+Reached command #3
+Reached command #4
+Reached command #5
+SIM Hit ground at 0.498175 m/s
+SIM Hit ground at 0.498219 m/s
+SIM Hit ground at 0.498317 m/s
+SIM Hit ground at 0.498339 m/s
+SIM Hit ground at 0.498340 m/s
+SIM Hit ground at 0.498341 m/s
+SIM Hit ground at 0.498342 m/s
+SIM Hit ground at 0.498396 m/s
+SIM Hit ground at 0.498397 m/s
+SIM Hit ground at 0.498418 m/s
+SIM Hit ground at 0.498434 m/s
+SIM Hit ground at 0.498486 m/s
+SIM Hit ground at 0.498494 m/s
+SIM Hit ground at 0.498510 m/s
+SIM Hit ground at 0.498512 m/s
+SIM Hit ground at 0.498516 m/s
+SIM Hit ground at 0.498530 m/s
+SIM Hit ground at 0.498565 m/s
+SIM Hit ground at 0.498604 m/s
+SIM Hit ground at 0.498611 m/s
+SIM Hit ground at 0.498628 m/s
+SIM Hit ground at 0.498629 m/s
+SIM Hit ground at 0.498631 m/s
+SIM Hit ground at 0.498633 m/s
+SIM Hit ground at 0.498639 m/s
+SIM Hit ground at 0.498646 m/s
+SIM Hit ground at 0.498651 m/s
+SIM Hit ground at 0.498671 m/s
+SIM Hit ground at 0.498682 m/s
+SIM Hit ground at 0.498687 m/s
+SIM Hit ground at 0.498701 m/s
+SIM Hit ground at 0.498702 m/s
+SIM Hit ground at 0.498713 m/s
+SIM Hit ground at 0.498716 m/s
+SIM Hit ground at 0.498718 m/s
+SIM Hit ground at 0.498722 m/s
+SIM Hit ground at 0.498736 m/s
+SIM Hit ground at 0.498741 m/s
+SIM Hit ground at 0.498745 m/s
+SIM Hit ground at 0.498753 m/s
+SIM Hit ground at 0.498761 m/s
+SIM Hit ground at 0.498779 m/s
+SIM Hit ground at 0.498783 m/s
+SIM Hit ground at 0.498785 m/s
+SIM Hit ground at 0.498789 m/s
+SIM Hit ground at 0.498799 m/s
+SIM Hit ground at 0.498801 m/s
+SIM Hit ground at 0.498813 m/s
+SIM Hit ground at 0.498829 m/s
+SIM Hit ground at 0.498836 m/s
+SIM Hit ground at 0.498844 m/s
+SIM Hit ground at 0.498845 m/s
+SIM Hit ground at 0.498846 m/s
+SIM Hit ground at 0.498858 m/s
+SIM Hit ground at 0.498876 m/s
+SIM Hit ground at 0.498889 m/s
+SIM Hit ground at 0.498891 m/s
+SIM Hit ground at 0.498896 m/s
+SIM Hit ground at 0.498901 m/s
+SIM Hit ground at 0.498902 m/s
+SIM Hit ground at 0.498905 m/s
+SIM Hit ground at 0.498916 m/s
+SIM Hit ground at 0.498942 m/s
+SIM Hit ground at 0.498952 m/s
+SIM Hit ground at 0.498955 m/s
+SIM Hit ground at 0.498956 m/s
+SIM Hit ground at 0.498970 m/s
+SIM Hit ground at 0.498973 m/s
+SIM Hit ground at 0.499006 m/s
+SIM Hit ground at 0.499010 m/s
+SIM Hit ground at 0.499018 m/s
+SIM Hit ground at 0.499022 m/s
+SIM Hit ground at 0.499026 m/s
+SIM Hit ground at 0.499051 m/s
+SIM Hit ground at 0.499063 m/s
+SIM Hit ground at 0.499081 m/s
+SIM Hit ground at 0.499089 m/s
+SIM Hit ground at 0.499090 m/s
+SIM Hit ground at 0.499092 m/s
+SIM Hit ground at 0.499095 m/s
+SIM Hit ground at 0.499096 m/s
+SIM Hit ground at 0.499104 m/s
+SIM Hit ground at 0.499107 m/s
+SIM Hit ground at 0.499128 m/s
+SIM Hit ground at 0.499136 m/s
+SIM Hit ground at 0.499166 m/s
+SIM Hit ground at 0.499167 m/s
+SIM Hit ground at 0.499180 m/s
+SIM Hit ground at 0.499181 m/s
+SIM Hit ground at 0.499189 m/s
+SIM Hit ground at 0.499190 m/s
+SIM Hit ground at 0.499195 m/s
+SIM Hit ground at 0.499200 m/s
+SIM Hit ground at 0.499201 m/s
+SIM Hit ground at 0.499213 m/s
+SIM Hit ground at 0.499227 m/s
+SIM Hit ground at 0.499246 m/s
+SIM Hit ground at 0.499247 m/s
+SIM Hit ground at 0.499277 m/s
+SIM Hit ground at 0.499288 m/s
+SIM Hit ground at 0.499290 m/s
+SIM Hit ground at 0.499301 m/s
+SIM Hit ground at 0.499319 m/s
+SIM Hit ground at 0.499325 m/s
+SIM Hit ground at 0.499335 m/s
+SIM Hit ground at 0.499341 m/s
+SIM Hit ground at 0.499347 m/s
+SIM Hit ground at 0.499348 m/s
+SIM Hit ground at 0.499365 m/s
+SIM Hit ground at 0.499380 m/s
+SIM Hit ground at 0.499399 m/s
+SIM Hit ground at 0.499400 m/s
+SIM Hit ground at 0.499414 m/s
+SIM Hit ground at 0.499415 m/s
+SIM Hit ground at 0.499423 m/s
+SIM Hit ground at 0.499435 m/s
+SIM Hit ground at 0.499440 m/s
+SIM Hit ground at 0.499455 m/s
+SIM Hit ground at 0.499473 m/s
+SIM Hit ground at 0.499476 m/s
+SIM Hit ground at 0.499477 m/s
+SIM Hit ground at 0.499481 m/s
+SIM Hit ground at 0.499496 m/s
+SIM Hit ground at 0.499508 m/s
+SIM Hit ground at 0.499511 m/s
+SIM Hit ground at 0.499517 m/s
+SIM Hit ground at 0.499535 m/s
+SIM Hit ground at 0.499541 m/s
+SIM Hit ground at 0.499544 m/s
+SIM Hit ground at 0.499552 m/s
+SIM Hit ground at 0.499559 m/s
+SIM Hit ground at 0.499567 m/s
+SIM Hit ground at 0.499579 m/s
+SIM Hit ground at 0.499585 m/s
+SIM Hit ground at 0.499586 m/s
+SIM Hit ground at 0.499607 m/s
+SIM Hit ground at 0.499615 m/s
+SIM Hit ground at 0.499617 m/s
+SIM Hit ground at 0.499653 m/s
+SIM Hit ground at 0.499665 m/s
+SIM Hit ground at 0.499669 m/s
+SIM Hit ground at 0.499688 m/s
+SIM Hit ground at 0.499689 m/s
+SIM Hit ground at 0.499710 m/s
+SIM Hit ground at 0.499730 m/s
+SIM Hit ground at 0.499746 m/s
+SIM Hit ground at 0.499755 m/s
+SIM Hit ground at 0.499764 m/s
+SIM Hit ground at 0.499786 m/s
+SIM Hit ground at 0.499787 m/s
+SIM Hit ground at 0.499815 m/s
+SIM Hit ground at 0.499816 m/s
+SIM Hit ground at 0.499821 m/s
+SIM Hit ground at 0.499834 m/s
+SIM Hit ground at 0.499842 m/s
+SIM Hit ground at 0.499843 m/s
+SIM Hit ground at 0.499851 m/s
+SIM Hit ground at 0.499857 m/s
+SIM Hit ground at 0.499872 m/s
+SIM Hit ground at 0.499878 m/s
+SIM Hit ground at 0.499904 m/s
+SIM Hit ground at 0.499935 m/s
+SIM Hit ground at 0.499943 m/s
+SIM Hit ground at 0.499948 m/s
+SIM Hit ground at 0.499952 m/s
+SIM Hit ground at 0.499963 m/s
+SIM Hit ground at 0.499984 m/s
+SIM Hit ground at 0.499991 m/s
+SIM Hit ground at 0.499995 m/s
+SIM Hit ground at 0.500009 m/s
+SIM Hit ground at 0.500012 m/s
+SIM Hit ground at 0.500042 m/s
+SIM Hit ground at 0.500065 m/s
+SIM Hit ground at 0.500082 m/s
+SIM Hit ground at 0.500105 m/s
+SIM Hit ground at 0.500109 m/s
+SIM Hit ground at 0.500142 m/s
+SIM Hit ground at 0.500152 m/s
+SIM Hit ground at 0.500177 m/s
+SIM Hit ground at 0.500188 m/s
+SIM Hit ground at 0.500270 m/s
+SIM Hit ground at 0.500273 m/s
+SIM Hit ground at 0.500298 m/s
+SIM Hit ground at 0.500300 m/s
+SIM Hit ground at 0.500337 m/s
+SIM Hit ground at 0.500342 m/s
+SIM Hit ground at 0.500452 m/s
+SIM Hit ground at 0.500463 m/s
+SIM Hit ground at 0.500468 m/s
+SIM Hit ground at 0.500489 m/s
+SIM Hit ground at 0.500499 m/s
+SIM Hit ground at 0.500508 m/s
+SIM Hit ground at 0.500517 m/s
+SIM Hit ground at 0.500602 m/s
+SIM Hit ground at 0.500668 m/s
+SIM Hit ground at 0.500707 m/s
+SIM Hit ground at 0.500745 m/s
+SIM Hit ground at 0.500749 m/s
+SIM Hit ground at 0.500756 m/s
+SIM Hit ground at 0.500769 m/s
+SIM Hit ground at 0.500780 m/s
+SIM Hit ground at 0.500836 m/s
+SIM Hit ground at 0.500867 m/s
+SIM Hit ground at 0.500870 m/s
+SIM Hit ground at 0.500872 m/s
+SIM Hit ground at 0.500875 m/s
+SIM Hit ground at 0.500891 m/s
+SIM Hit ground at 0.500914 m/s
+SIM Hit ground at 0.500938 m/s
+SIM Hit ground at 0.500964 m/s
+SIM Hit ground at 0.500998 m/s
+SIM Hit ground at 0.501027 m/s
+SIM Hit ground at 0.501062 m/s
+SIM Hit ground at 0.501078 m/s
+SIM Hit ground at 0.501080 m/s
+SIM Hit ground at 0.501148 m/s
+SIM Hit ground at 0.501193 m/s
+SIM Hit ground at 0.501201 m/s
+SIM Hit ground at 0.501209 m/s
+SIM Hit ground at 0.501245 m/s
+SIM Hit ground at 0.501262 m/s
+SIM Hit ground at 0.501297 m/s
+SIM Hit ground at 0.501327 m/s
+SIM Hit ground at 0.501348 m/s
+SIM Hit ground at 0.501387 m/s
+SIM Hit ground at 0.501400 m/s
+SIM Hit ground at 0.501477 m/s

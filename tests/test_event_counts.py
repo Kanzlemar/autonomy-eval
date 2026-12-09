@@ -44,3 +44,15 @@ def test_timestamp_going_backwards_is_a_new_event():
     # A time reset inside one log (e.g. a reboot) must not suppress a later repeat as a duplicate.
     s = _flight([Text(12.0, 6, "Mission: 1 Takeoff"), Text(10.0, 6, "Mission: 1 Takeoff")])
     assert s.events[TAKEOFF] == 2
+
+
+def test_duplicate_failsafe_text_counts_one_warning():
+    # Severity 4 is a warning. A line logged twice 2 ms apart is one event and one warning, not two warnings.
+    s = _flight([Text(10.0, 4, "Radio failsafe"), Text(10.002, 4, "Radio failsafe")])
+    assert s.events["Radio failsafe"] == 1
+    assert s.metrics["warnings"] == 1.0
+
+
+def test_duplicate_waypoint_text_counts_one_waypoint():
+    s = _flight([Text(10.0, 6, "Reached command #2"), Text(10.002, 6, "Reached command #2")])
+    assert s.metrics["waypoints_reached"] == 1.0
