@@ -112,27 +112,9 @@ jobs:
           path: runs/sysid/r025
         continue-on-error: true
 
-      - name: Measure gain and phase margin of every log
-        run: |
-          set -euo pipefail
-          python - <<'EOF'
-          import glob, json, statistics, sys
-          from autonomy_eval.margins import sysid_margins
-          out = {}
-          for group in ("base", "r016", "r020", "r025"):
-              for path in sorted(glob.glob(f"runs/sysid/{group}/*.BIN")):
-                  try:
-                      out[path] = sysid_margins(path)
-                  except Exception as e:
-                      out[path] = {"error": str(e)}
-          json.dump(out, open("runs/sysid/margins.json", "w"), indent=2)
-          print(json.dumps(out, indent=2))
-          # fail loudly instead of passing with nothing measured
-          base_pm = [v["margin_pm_deg"] for k, v in out.items() if "/base/" in k and "margin_pm_deg" in v]
-          if len(base_pm) < 3:
-              sys.exit(f"only {len(base_pm)} baseline logs gave a phase margin; need at least 3")
-          print("baseline phase margin median:", statistics.median(base_pm), "deg; floor is 5 deg")
-          EOF
+      - name: Measure margins and check each level against the baseline
+        # autonomy_eval.sysid_check: exits 1 if any log is unmeasurable, a level is empty, or the baseline is short
+        run: python -m autonomy_eval.sysid_check runs/sysid
 
       - name: Save the margins as an artifact
         if: always()

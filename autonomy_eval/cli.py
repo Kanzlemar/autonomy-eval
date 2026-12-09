@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import traceback
 from concurrent.futures import ProcessPoolExecutor
 
 from . import bisect
@@ -246,6 +247,8 @@ def cmd_triage(args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="autonomy-eval", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--debug", action="store_true",
+                   help="on an error, also print the traceback (put this before the subcommand)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("summarize", help="metrics for one flight")
@@ -307,6 +310,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except Exception as e:                       # a missing optional package or a corrupt log is not a regression
         print(f"error: {type(e).__name__}: {e}", file=sys.stderr)
+        if args.debug:
+            traceback.print_exc()
         return 2
 
 
