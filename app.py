@@ -1004,19 +1004,31 @@ with tab_margin:
                                    accept_multiple_files=True, key="mg-base") if consent_margin else None)
     level_files = (st.file_uploader("Fault-level chirps (.bin)", type=["bin"],
                                     accept_multiple_files=True, key="mg-level") if consent_margin else None)
+    # A new set of files makes the old margin report stale: drop it until the batch is run again.
+    mg_inputs = (tuple(f.file_id for f in base_files or []), tuple(f.file_id for f in level_files or []))
+    if st.session_state.get("_mg_inputs") != mg_inputs:
+        st.session_state.pop("mg-result", None)
+        st.session_state["_mg_inputs"] = mg_inputs
     if consent_margin and base_files and level_files and st.button("Check the margins", type="primary",
                                                                    key="mg-run"):
-        with st.spinner("Measuring margins..."), temp_folder() as tmp:
-            for folder, files in (("base", base_files), ("level", level_files)):
-                d = tmp / folder
-                d.mkdir()
-                for f in files:
-                    (d / Path(f.name).name).write_bytes(f.getvalue())
-            try:
-                report, problems = sysid_check.summarize(sysid_check.load(tmp))
-                st.session_state["mg-result"] = (report, problems, None, None)
-            except Exception as e:  # a corrupt log should not take the page down
-                st.session_state["mg-result"] = (None, [], f"{type(e).__name__}: {e}", traceback.format_exc())
+        # Two logs in one group with the same name would overwrite each other when staged: refuse instead.
+        dupes = (sysid_check.duplicate_names([Path(f.name).name for f in base_files])
+                 + sysid_check.duplicate_names([Path(f.name).name for f in level_files]))
+        if dupes:
+            st.session_state["mg-result"] = (None, [], "Two logs in one group have the same file name: "
+                                             + ", ".join(dupes) + ". Rename one and upload again.", None)
+        else:
+            with st.spinner("Measuring margins..."), temp_folder() as tmp:
+                for folder, files in (("base", base_files), ("level", level_files)):
+                    d = tmp / folder
+                    d.mkdir()
+                    for f in files:
+                        (d / Path(f.name).name).write_bytes(f.getvalue())
+                try:
+                    report, problems = sysid_check.summarize(sysid_check.load(tmp))
+                    st.session_state["mg-result"] = (report, problems, None, None)
+                except Exception as e:  # a corrupt log should not take the page down
+                    st.session_state["mg-result"] = (None, [], f"{type(e).__name__}: {e}", traceback.format_exc())
     if "mg-result" in st.session_state:
         report, problems, error, details = st.session_state["mg-result"]
         if error:
@@ -1055,16 +1067,27 @@ with tab_bench:
     random_n = c1.number_input("Random baselines to estimate (0 = off)", min_value=0, max_value=100, value=0,
                                step=10, key="fa-random")
     seed = c2.number_input("Seed for the random baselines", min_value=0, value=1, step=1, key="fa-seed")
+    # Changing the files or the random-baseline settings makes the old bench result stale: drop it.
+    fa_inputs = (tuple(f.file_id for f in batch_files or []), int(random_n), int(seed))
+    if st.session_state.get("_fa_inputs") != fa_inputs:
+        st.session_state.pop("fa-result", None)
+        st.session_state["_fa_inputs"] = fa_inputs
     if consent_bench and batch_files and st.button("Run the bench", type="primary", key="fa-run"):
-        with st.spinner("Scoring the batch..."), temp_folder() as tmp:
-            d = tmp / "batch"
-            d.mkdir()
-            for f in batch_files:
-                (d / Path(f.name).name).write_bytes(f.getvalue())
-            try:
-                st.session_state["fa-result"] = (fab.run(d, random_baselines=int(random_n), seed=int(seed)), None, None)
-            except Exception as e:  # a corrupt log should not take the page down
-                st.session_state["fa-result"] = (None, f"{type(e).__name__}: {e}", traceback.format_exc())
+        dupes = sysid_check.duplicate_names([Path(f.name).name for f in batch_files])
+        if dupes:
+            st.session_state["fa-result"] = (None, "Two logs have the same file name: " + ", ".join(dupes)
+                                             + ". Rename one and upload again.", None)
+        else:
+            with st.spinner("Scoring the batch..."), temp_folder() as tmp:
+                d = tmp / "batch"
+                d.mkdir()
+                for f in batch_files:
+                    (d / Path(f.name).name).write_bytes(f.getvalue())
+                try:
+                    st.session_state["fa-result"] = (fab.run(d, random_baselines=int(random_n), seed=int(seed)),
+                                                     None, None)
+                except Exception as e:  # a corrupt log should not take the page down
+                    st.session_state["fa-result"] = (None, f"{type(e).__name__}: {e}", traceback.format_exc())
     if "fa-result" in st.session_state:
         result, error, details = st.session_state["fa-result"]
         if error:
@@ -1072,13 +1095,13 @@ with tab_bench:
         elif result.get("error"):
             st.error(result["error"])
         else:
-            for label, m in result["modes"].items():
+            for mode, m in result["modes"].items():
                 bound = "n/a" if m["upper_bound_95"] is None else f"{m['upper_bound_95']:.3f}"
-                st.write(f"**{label}**: held out {m['held_out']}, flagged {m['flagged']}, "
+                st.write(f"**{mode}**: held out {m['held_out']}, flagged {m['flagged']}, "
                          f"incomparable {len(m['incomparable'])}, 95% upper bound on the false-alarm rate {bound}.")
-            for label, rr in result.get("random_baselines", {}).items():
+            for mode, rr in result.get("random_baselines", {}).items():
                 if rr["mean"] is not None:
-                    st.write(f"**{label}**, {rr['trials']} random baselines: mean {rr['mean']:.1%}, "
+                    st.write(f"**{mode}**, {rr['trials']} random baselines: mean {rr['mean']:.1%}, "
                              f"90th percentile {rr['p90']:.1%}. These sets overlap, so this is an estimate, not a bound.")
             for s in result["skipped"]:
                 st.warning(f"Could not read {s['file']}: {s['error']}")

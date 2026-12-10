@@ -8,7 +8,6 @@ rather than passing silently. Used by .github/workflows/sitl-sysid-margins.yml.
 """
 from __future__ import annotations
 
-import glob
 import json
 import statistics
 import sys
@@ -34,12 +33,22 @@ def measure(path: str) -> dict:
     return m
 
 
+def duplicate_names(names: list[str]) -> list[str]:
+    """Names that appear more than once, sorted. Two logs with one name would overwrite each other on disk."""
+    seen: set[str] = set()
+    dupes: set[str] = set()
+    for n in names:
+        (dupes if n in seen else seen).add(n)
+    return sorted(dupes)
+
+
 def load(root: str | Path) -> dict[str, list[dict]]:
-    """Group name -> one metrics dict per .BIN file, for every subfolder of root."""
+    """Group name -> one metrics dict per .bin file (any letter case), for every subfolder of root."""
     root = Path(root)
     groups: dict[str, list[dict]] = {}
     for folder in sorted(p for p in root.iterdir() if p.is_dir()):
-        logs = sorted(glob.glob(str(folder / "**" / "*.BIN"), recursive=True))
+        # glob's "*.BIN" is case-sensitive on Linux, so lowercase logs were skipped on the CI runner.
+        logs = sorted(str(p) for p in folder.rglob("*") if p.is_file() and p.suffix.lower() == ".bin")
         groups[folder.name] = [measure(p) for p in logs]
     return groups
 
