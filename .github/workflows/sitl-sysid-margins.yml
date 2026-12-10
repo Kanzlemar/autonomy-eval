@@ -114,7 +114,8 @@ jobs:
 
       - name: Measure margins and check each level against the baseline
         # autonomy_eval.sysid_check: exits 1 if any log is unmeasurable, a level is empty, or the baseline is short
-        run: python -m autonomy_eval.sysid_check runs/sysid
+        # mkdir makes a level whose download failed an empty folder, which sysid_check reports as "no logs"
+        run: mkdir -p runs/sysid/base runs/sysid/r016 runs/sysid/r020 runs/sysid/r025 && python -m autonomy_eval.sysid_check runs/sysid
 
       - name: Save the margins as an artifact
         if: always()
