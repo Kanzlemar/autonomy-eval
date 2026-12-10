@@ -293,7 +293,8 @@ written.
   under them — that's why the 0.4 roll-gain level isn't flagged. Whether floors should scale with
   the baseline is an open design question. A `sim=True` option (`compare` in `autonomy_eval/compare.py`)
   also checks each change against 10 baseline median-absolute-deviations. It uses whichever of that and the
-  absolute floor is smaller, so it can only lower the threshold. It is the `--sim` flag on `check`, `scan` and `triage`. Its false-alarm rate is measured by `scripts/false_alarm_bench.py`: on the largest SITL batch (93 held-out flights), the default check's 95% upper bound is 0.0499 (just under 5%) and `--sim`'s is 0.066. These bounds hold for one fixed 6-flight baseline. Averaged over random 6-flight baselines, `--sim` on that batch flagged about 8% (Opus review, unverified). On that batch, `armed_time_s` tracks the wind (correlation 0.99), so its flag comes from wind outside the baseline's range.
+  absolute floor is smaller, so it can only lower the threshold. Stability margins are the exception: they keep
+  their floors (see the `--sim` gap below). It is the `--sim` flag on `check`, `scan` and `triage`. Its false-alarm rate is measured by `scripts/false_alarm_bench.py`: on the largest SITL batch (93 held-out flights), the default check's 95% upper bound is 0.0499 (just under 5%) and `--sim`'s is 0.066. These bounds hold for one fixed 6-flight baseline. Averaged over random 6-flight baselines, `--sim` on that batch flagged about 8% (Opus review, unverified). On that batch, `armed_time_s` tracks the wind (correlation 0.99), so its flag comes from wind outside the baseline's range.
 - **Motor vibration is not benchmarked.** The accelerometer row (table above) reproduces: with `SIM_VIB_FREQ_X/Y/Z=100`,
   `SIM_ACC1_RND` 1.5, 4 and 10 give vibration p95 1.1, 2.92–2.93 and 7.31–7.32 m/s/s over 3 runs each, matching the 1.10, 2.92 and 7.30 in the table. The v2 batch set
   `SIM_VIB_MOT_MAX=100` without the frequency instead, and gave different values: 7.1–9.3 at `SIM_ACC1_RND=4` (3 runs: 9.32, 9.10, 7.14) and 16.8–23.5
@@ -301,14 +302,20 @@ written.
   signal, and its real-world fidelity is unverified. The 1.5 flights ended at the landing timeout without disarming. The 4 and 10 batches, old and rerun,
   all logged LAND_COMPLETE and disarmed about 0.5 s later, so their endings match.
   At motor 1.5 with `EK3_IMU_MASK=2` (EKF uses IMU1 only), 3 of 3 runs logged LAND_COMPLETE and disarmed 0.5 s later. The unmasked 1.5 flights (`EK3_IMU_MASK=3`, same sim parameters, 3 runs) never disarmed, and none logged LAND_COMPLETE (one logged LAND_MAYBE). That fits a lane-switch explanation, but the mechanism is not proven. The mask runs' vibration (3.47, 3.11, 3.11) is left out of the table because the mask changes the estimator's input.
-- **Stability-margin floors are a guess.** The 5° phase-margin and 1 dB gain-margin floors were first set from one
-  fault level (roll gain 0.4) and four baseline flights. A later CI batch (run 48342111949: six baseline flights,
-  roll gain 0.16, 0.20, 0.25, three flights each) moved the phase margin by 10–25° at every level. The gain margin
-  moved by 1.04 dB at its worst 0.16 flight, right at the 1 dB floor, so that level is a borderline detection.
-  A second CI run (48411373534, same design) gave a 1.59 dB separation at 0.16, above the floor. Its baseline gain
-  margin was about 0.6 dB higher than the first run's, so the gain-margin floor is not stable across runs yet.
-  With three flights per level, neither run settles it.
+- **The gain-margin floor has little headroom.** The 5° phase-margin and 1 dB gain-margin floors were first set from
+  one fault level (roll gain 0.4) and four baseline flights. They were then checked on four CI jobs of six healthy
+  flights each (runs 48342111949, 48411373534 and two jobs of 48475129133), all with the same settings, wind draws
+  and firmware build. The healthy gain margin drifts between jobs: job medians were 8.79, 9.36, 9.13 and 8.96 dB,
+  and all 24 flights fell between 8.76 and 9.43 dB. Re-measuring one job's logs on a second computer gave the same
+  numbers, so the drift is in the simulated flights, not the measurement. Phase-margin job medians stayed within
+  1.7°. With the default floors, 0 of 5,184 healthy comparisons were flagged (each candidate against a baseline of
+  one flight from each of the other three jobs). Against the same kind of baselines, roll gain 0.16 was flagged in
+  642 of 648 comparisons, and 0.20 and 0.25 in all 648. The faults come from one job only. The healthy flights span
+  0.67 dB, only 0.33 dB less than the 1 dB floor, so a larger spread could make it fire on healthy flights.
   The floors are not validated against other faults.
+- **`--sim` keeps the physical margin floors.** Its floor of 10 baseline MADs is smaller than the job-to-job drift for
+  the margins: on the comparisons above it flagged 815 of 5,184 healthy flights. So the margins keep the 5° and 1 dB
+  floors under `--sim`; other metrics still use the MAD floor.
 - **The margin is of the attitude cascade at the SystemID injection point, not of the rate loop alone.** ArduCopter
   adds the chirp to the rate target after the angle controller (`libraries/AC_AttitudeControl/AC_AttitudeControl_Multi.cpp:453`),
   so the angle loop's feedback is inside the measured response. Angle feedback matters most at low frequency, so

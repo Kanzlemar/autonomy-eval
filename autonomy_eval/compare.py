@@ -39,6 +39,11 @@ MIN_BASELINE = 3
 # With sim=True a change must exceed this many baseline median-absolute-deviations (or the floor, if
 # smaller). A heuristic: its false-alarm rate on simulated baselines is measured by scripts/false_alarm_bench.py.
 SIM_MAD_MULTIPLE = 10.0
+# Except the stability margins. With identical settings, SITL chirps drift between CI jobs by about 0.7 dB of gain
+# margin and 2 degrees of phase margin, far more than the spread inside one job (four jobs, 24 flights). A floor of
+# 10 MADs of one job sits inside that drift: on those flights it flagged 16-31% of healthy cross-job comparisons.
+# So --sim keeps the physical floors for them.
+SIM_KEEP_FLOOR = {"margin_pm_deg", "margin_gm_db", "margin_unmeasurable"}
 # A MAD below this (relative to the median's size) is float rounding, not spread: treat it as 0. Values that
 # are equal up to rounding (e.g. 0.30000000000000004 and 0.3) give a MAD near 1e-16, which would otherwise
 # drop the sim floor to nothing.
@@ -196,7 +201,7 @@ def compare(candidate: FlightSummary, baseline: list[FlightSummary], sim: bool =
         med, spread = robust_stats(history)
         z = (value - med) / spread
         effect = MIN_EFFECT.get(metric, 1)
-        if sim:
+        if sim and metric not in SIM_KEEP_FLOOR:
             # A baseline whose values are all equal has MAD 0. Then keep the physical floor: a 0 floor would
             # flag any change at all (e.g. 0.02 -> 0.03 on a metric that never moved).
             mad = statistics.median(abs(v - med) for v in history)

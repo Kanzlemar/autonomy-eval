@@ -52,7 +52,8 @@ def _bisect_check(result, baseline, do_it: bool):
     return b
 
 
-SIM_NOTE = ("PROFILE: SITL, experimental (--sim): the effect floor is capped at 10 baseline MADs. "
+SIM_NOTE = ("PROFILE: SITL, experimental (--sim): the effect floor is capped at 10 baseline MADs "
+            "(stability margins keep their floors). "
             "Its false-alarm rate is measured by scripts/false_alarm_bench.py.")
 
 
