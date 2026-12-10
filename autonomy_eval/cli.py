@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import traceback
 from concurrent.futures import ProcessPoolExecutor
 
 from . import bisect
@@ -51,17 +52,24 @@ def _bisect_check(result, baseline, do_it: bool):
     return b
 
 
+SIM_NOTE = ("PROFILE: SITL, experimental (--sim): the effect floor is capped at 10 baseline MADs "
+            "(stability margins keep their floors). "
+            "Its false-alarm rate is measured by scripts/false_alarm_bench.py.")
+
+
 def cmd_check(args) -> int:
     candidate, *baseline = _load_all([args.log, *args.baseline])
-    result = compare(candidate, baseline)
+    result = compare(candidate, baseline, sim=args.sim)
     b = _bisect_check(result, baseline, args.bisect)
     if args.json:
         d = to_dict(result)
+        if args.sim:
+            d["profile"] = "sitl-experimental"
         if b:
             d["bisection"] = to_dict_bisection(b)
         print(json.dumps(d, indent=1))
     else:
-        print(render(result) + (render_bisection(b) if b else ""))
+        print((SIM_NOTE + "\n" if args.sim else "") + render(result) + (render_bisection(b) if b else ""))
     return 1 if result.failed else 0
 
 
@@ -74,13 +82,15 @@ def cmd_scan(args) -> int:
         if len(runs) <= MIN_BASELINE:
             print(f"skipping {len(runs)} {vehicle_kind(vehicle, mav_type)} run(s): need more than {MIN_BASELINE} to scan", file=sys.stderr)
             continue
-        results = scan(runs)
+        results = scan(runs, sim=args.sim)
         all_results += results
         if args.bisect:
             for r in results:
                 if r.failed:
                     bisections[id(r)] = bisect.for_comparison(r, runs)
         if not args.json:
+            if args.sim:
+                print(SIM_NOTE)
             print(f"== {vehicle_kind(vehicle, mav_type)}: {len(runs)} runs ==")
             print(render_scan(results))
             for r in results:
@@ -215,7 +225,9 @@ def cmd_triage(args) -> int:
     else:
         with ProcessPoolExecutor() as pool:
             candidate, *baseline = list(pool.map(builder, [args.log, *args.baseline]))
-    result = compare(candidate, baseline)
+    result = compare(candidate, baseline, sim=args.sim)
+    if args.sim:
+        print(SIM_NOTE)
     label, names = triage_verdict(result)
     if label == "LIKELY REAL":
         print(f"LIKELY REAL: {candidate.label} is outside the baseline spread on {len(names)} item(s):")
@@ -236,6 +248,8 @@ def cmd_triage(args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="autonomy-eval", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--debug", action="store_true",
+                   help="on an error, also print the traceback (put this before the subcommand)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("summarize", help="metrics for one flight")
@@ -247,6 +261,8 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("log")
     c.add_argument("--baseline", nargs="+", required=True, help="oldest to newest")
     c.add_argument("--json", action="store_true")
+    c.add_argument("--sim", action="store_true",
+                    help="SITL baselines only (experimental): cap the effect floor at 10 baseline MADs")
     c.add_argument("--bisect", action="store_true",
                     help="for a regression, fetch the GitHub commits between the last baseline build and this "
                          "one that touch related code (needs network; the likely-TP/FP read also needs "
@@ -256,6 +272,7 @@ def main(argv: list[str] | None = None) -> int:
     sc = sub.add_parser("scan", help="find the odd run out in a history of runs")
     sc.add_argument("logs", nargs="+", help="oldest to newest")
     sc.add_argument("--json", action="store_true")
+    sc.add_argument("--sim", action="store_true", help="SITL runs only (experimental), see `check --sim`")
     sc.add_argument("--bisect", action="store_true", help="see `check --bisect`")
     sc.set_defaults(fn=cmd_scan)
 
@@ -282,6 +299,7 @@ def main(argv: list[str] | None = None) -> int:
     tr.add_argument("--baseline", nargs="+", required=True, help="passing runs of the same test")
     tr.add_argument("--kind", choices=["summary", "sysid", "nees", "step"], default="summary",
                     help="which metrics to triage: flight summary (default), SystemID margins, EKF NEES, or step response")
+    tr.add_argument("--sim", action="store_true", help="SITL runs only (experimental), see `check --sim`")
     tr.add_argument("--bisect", action="store_true", help="for a likely-real result, localize the commit range")
     tr.set_defaults(fn=cmd_triage)
 
@@ -293,6 +311,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except Exception as e:                       # a missing optional package or a corrupt log is not a regression
         print(f"error: {type(e).__name__}: {e}", file=sys.stderr)
+        if args.debug:
+            traceback.print_exc()
         return 2
 
 

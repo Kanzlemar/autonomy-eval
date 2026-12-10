@@ -21,6 +21,7 @@ from .telemetry import Armed, Corrupt, Mode, Param, Reboot, Record, Sample, Text
 INFO, DEBUG = 6, 7  # MAV_SEVERITY levels; text with no severity is treated as INFO
 GRACE_S = 1.0     # heartbeats are 1 Hz, so the armed flag can lag the arm message by up to a second
 # ArduPilot names its pre-arm check failures; they are pre-flight by definition, whatever their timestamp.
+DUPLICATE_WINDOW_S = 0.5  # the same text logged again within this window is the same event (see the event count)
 PREFLIGHT_PREFIXES = ("PreArm:", "Arm:")
 VERSION_RE = re.compile(r"^(Ardu\w+|Rover|Copter|Plane|Sub|Blimp) V(\S+)(?: \((\w+)\))?")
 
@@ -175,6 +176,7 @@ def summarize_records(records: Iterable[Record], source: str) -> FlightSummary:
     preflight: set[str] = set()
     errors = warnings = missions = waypoints = 0
     severity: dict[str, int] = {}
+    last_counted: dict[str, float] = {}
     for x in texts:
         key = normalize_event(x.text)
         level = INFO if x.severity is None else x.severity
@@ -182,14 +184,21 @@ def summarize_records(records: Iterable[Record], source: str) -> FlightSummary:
         if x.text.startswith(PREFLIGHT_PREFIXES) or not in_intervals(x.t, flights):
             preflight.add(key)
             continue
-        events[key] += 1
+        # 58 of 60 SITL flights log "Mission: 1 Takeoff" twice, 2.5 ms apart. That is one event. Counting both
+        # made the exact-count check flag the two flights that logged it once.
         if key not in event_first:
             start = next(a for a, b in flights if a - GRACE_S <= x.t <= b + GRACE_S)
             event_first[key] = round(max(0.0, x.t - start), 1)
-        errors += level <= 3
-        warnings += level == 4
-        missions += x.text.startswith("Mission Complete")
-        waypoints += x.text.startswith(("Reached waypoint", "Reached command"))     # Rover/Plane, Copter
+        # Every counter below sits behind the same duplicate check. Otherwise "Radio failsafe" logged twice
+        # 2 ms apart counts once as an event and twice as a warning.
+        prev = last_counted.get(x.text)
+        if prev is None or abs(x.t - prev) >= DUPLICATE_WINDOW_S:
+            events[key] += 1
+            last_counted[x.text] = x.t
+            errors += level <= 3
+            warnings += level == 4
+            missions += x.text.startswith("Mission Complete")
+            waypoints += x.text.startswith(("Reached waypoint", "Reached command"))     # Rover/Plane, Copter
 
     xt, pe = series["xtrack"], series["pos_err"]
     raw = {

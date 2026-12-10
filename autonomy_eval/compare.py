@@ -37,8 +37,17 @@ ABS_FLOOR = 1e-3
 MIN_BASELINE = 3
 # Simulated baselines are far quieter than real hardware, so the absolute floors can hide mild faults.
 # With sim=True a change must exceed this many baseline median-absolute-deviations (or the floor, if
-# smaller). A heuristic: its false-alarm rate on simulated baselines is not yet measured.
+# smaller). A heuristic: its false-alarm rate on simulated baselines is measured by scripts/false_alarm_bench.py.
 SIM_MAD_MULTIPLE = 10.0
+# Except the stability margins. With identical settings, SITL chirps drift between CI jobs by about 0.7 dB of gain
+# margin and 2 degrees of phase margin, far more than the spread inside one job (four jobs, 24 flights). A floor of
+# 10 MADs of one job sits inside that drift: on those flights it flagged 16-31% of healthy cross-job comparisons.
+# So --sim keeps the physical floors for them.
+SIM_KEEP_FLOOR = {"margin_pm_deg", "margin_gm_db", "margin_unmeasurable"}
+# A MAD below this (relative to the median's size) is float rounding, not spread: treat it as 0. Values that
+# are equal up to rounding (e.g. 0.30000000000000004 and 0.3) give a MAD near 1e-16, which would otherwise
+# drop the sim floor to nothing.
+MAD_FLOAT_TOLERANCE = 1e-9
 ALARMING = 4  # MAV_SEVERITY_WARNING; lower numbers are more severe
 
 # Smallest change worth a human's attention. Counts (not listed) use 1: any change in how many
@@ -76,7 +85,7 @@ MIN_EFFECT = {
 }
 
 
-MAV_TYPES = {1: "fixed wing", 2: "quadcopter", 4: "helicopter", 10: "ground rover", 11: "surface boat",
+MAV_TYPES = {1: "fixed wing", 2: "quadcopter", 4: "helicopter", 10: "ground rover", 11: "surface boat", 19: "VTOL duorotor",
              12: "submarine", 13: "hexacopter", 14: "octocopter", 15: "tricopter", 20: "VTOL quadplane"}
 
 
@@ -192,8 +201,12 @@ def compare(candidate: FlightSummary, baseline: list[FlightSummary], sim: bool =
         med, spread = robust_stats(history)
         z = (value - med) / spread
         effect = MIN_EFFECT.get(metric, 1)
-        if sim:
-            effect = min(effect, SIM_MAD_MULTIPLE * statistics.median(abs(v - med) for v in history))
+        if sim and metric not in SIM_KEEP_FLOOR:
+            # A baseline whose values are all equal has MAD 0. Then keep the physical floor: a 0 floor would
+            # flag any change at all (e.g. 0.02 -> 0.03 on a metric that never moved).
+            mad = statistics.median(abs(v - med) for v in history)
+            if mad > MAD_FLOAT_TOLERANCE * max(1.0, abs(med)):
+                effect = min(effect, SIM_MAD_MULTIPLE * mad)
         if abs(z) >= Z_THRESHOLD and abs(value - med) >= effect:
             result.findings.append(Finding(metric, value, med, spread, round(z, 1), verdict or _verdict(metric, value - med)))
 
@@ -229,6 +242,6 @@ def compare(candidate: FlightSummary, baseline: list[FlightSummary], sim: bool =
     return result
 
 
-def scan(runs: list[FlightSummary]) -> list[Comparison]:
+def scan(runs: list[FlightSummary], sim: bool = False) -> list[Comparison]:
     """Leave-one-out over a history: which run is the odd one out against all the others?"""
-    return [compare(run, runs[:i] + runs[i + 1:]) for i, run in enumerate(runs)]
+    return [compare(run, runs[:i] + runs[i + 1:], sim=sim) for i, run in enumerate(runs)]

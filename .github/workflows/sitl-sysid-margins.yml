@@ -1,0 +1,126 @@
+name: SITL SystemID margins (fault levels for the margin floors)
+
+# Flies the SystemID chirp (scripts/sitl_sysid.py) in ArduPilot SITL, once on an unmodified Copter and at
+# three roll-rate gain levels, then measures gain and phase margin of each log.
+# Tests whether the margin floors (compare.py: margin_pm_deg 5, margin_gm_db 1) sit between baseline spread and a known fault.
+# Default ATC_RAT_RLL_P is 0.135 (AC_ATC_MULTI_RATE_RP_P, Copter-4.6.2). Levels 0.16, 0.20, 0.25 are the Opus pick
+# (0.6 dropped: it is past instability and only repeats what 0.4 showed).
+# Each group runs as its own parallel job. Every job uses --vary --seed 4, so each flight gets its own wind and the
+# first 3 baseline flights share draws with each fault group (paired).
+# Run it by hand from the Actions tab (workflow_dispatch only, not scheduled).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flights:
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [base, r016, r020, r025]
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install host dependencies
+        run: pip install pymavlink numpy
+
+      - name: Build ArduPilot Copter SITL in a Docker volume
+        run: |
+          set -euo pipefail
+          IMAGE="ardupilot/ardupilot-dev-base@sha256:d81c02a9d86ea88b297a66910a6a1f077e8c14cd9ad10e1620b44033e8e371bf"
+          docker volume create ardupilot-src
+          docker run --rm --user root -v ardupilot-src:/ardupilot -w /ardupilot "$IMAGE" bash -c '
+            set -euo pipefail
+            git clone --depth 1 --branch Copter-4.6.2 --recurse-submodules https://github.com/ArduPilot/ardupilot.git /ardupilot
+            ./waf configure --board sitl
+            ./waf copter -j$(nproc)
+          '
+
+      - name: Fly this group's chirps
+        run: |
+          set -euo pipefail
+          case "${{ matrix.group }}" in
+            base) N=6; EXTRA="" ;;
+            r016) N=3; EXTRA="--param ATC_RAT_RLL_P=0.16" ;;
+            r020) N=3; EXTRA="--param ATC_RAT_RLL_P=0.20" ;;
+            r025) N=3; EXTRA="--param ATC_RAT_RLL_P=0.25" ;;
+          esac
+          python scripts/sitl_runs.py --runs "$N" --out "runs/sysid/${{ matrix.group }}" --flight sitl_sysid.py --vary --seed 4 $EXTRA
+
+      - name: Save this group's logs as an artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sitl-sysid-${{ github.run_id }}-${{ matrix.group }}
+          path: |
+            runs/sysid/${{ matrix.group }}/*.BIN
+            runs/sysid/${{ matrix.group }}/variation.csv
+          retention-days: 30
+          if-no-files-found: warn
+
+  margins:
+    needs: flights
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install host dependencies
+        # scipy is needed by sysid_margins (imported inside margins.py); the flight jobs do not need it
+        run: pip install pymavlink numpy scipy
+
+      - name: Download the base logs
+        uses: actions/download-artifact@v4
+        with:
+          name: sitl-sysid-${{ github.run_id }}-base
+          path: runs/sysid/base
+        continue-on-error: true
+
+      - name: Download the 0.16 logs
+        uses: actions/download-artifact@v4
+        with:
+          name: sitl-sysid-${{ github.run_id }}-r016
+          path: runs/sysid/r016
+        continue-on-error: true
+
+      - name: Download the 0.20 logs
+        uses: actions/download-artifact@v4
+        with:
+          name: sitl-sysid-${{ github.run_id }}-r020
+          path: runs/sysid/r020
+        continue-on-error: true
+
+      - name: Download the 0.25 logs
+        uses: actions/download-artifact@v4
+        with:
+          name: sitl-sysid-${{ github.run_id }}-r025
+          path: runs/sysid/r025
+        continue-on-error: true
+
+      - name: Measure margins and check each level against the baseline
+        # autonomy_eval.sysid_check: exits 1 if any log is unmeasurable, a level is empty, or the baseline is short
+        run: python -m autonomy_eval.sysid_check runs/sysid
+
+      - name: Save the margins as an artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sitl-sysid-margins-${{ github.run_id }}
+          path: runs/sysid/margins.json
+          retention-days: 30
+          if-no-files-found: warn

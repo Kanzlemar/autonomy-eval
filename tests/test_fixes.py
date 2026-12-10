@@ -281,6 +281,7 @@ def test_github_token_is_sent_only_when_set(monkeypatch):
     (7, 15),   # tri -> TRICOPTER
     (8, 3),    # single -> COAXIAL (as in AP_MotorsSingle.cpp)
     (9, 3),    # coax -> COAXIAL
+    (10, 19),  # tailsitter -> VTOL_DUOROTOR (AP_MotorsTailsitter.cpp:51)
     (12, 29),  # dodecahexa -> DODECAROTOR
     (14, 35),  # deca -> DECAROTOR
 ])
@@ -290,9 +291,9 @@ def test_copter_frame_classes_map_to_heartbeat_types(frame_class, mav_type):
     assert vt.mav_type == mav_type
 
 
-def test_copter_tailsitter_and_scripted_frames_stay_unknown():
+def test_copter_scripted_frames_stay_unknown():
     from autonomy_eval import dataflash
-    for frame_class in (0, 10, 15, 16, 17):
+    for frame_class in (0, 15, 16, 17):
         assert list(dataflash._vehicle_type(0.0, "ArduCopter", frame_class)) == []
 
 

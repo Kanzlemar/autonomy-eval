@@ -69,12 +69,15 @@ class CheckOutcome:
     error: str | None = None
     triage: tuple[str, list[str]] | None = None   # (label, items outside the baseline spread), if asked for
     note: str | None = None                        # sysid only: how far the margins can be bounded, if not measured
+    details: str | None = None                     # the traceback of an unexpected error, for the page's details panel
 
 
-def run_check(kind: str, candidate: str, baseline: list[str], triage: bool = False, executor=None) -> CheckOutcome:
+def run_check(kind: str, candidate: str, baseline: list[str], triage: bool = False, executor=None,
+              sim: bool = False) -> CheckOutcome:
     """Run one check on a candidate .bin against earlier .bin flights of the same mission.
 
     An executor (e.g. a ProcessPoolExecutor) reads the flights in parallel; without one they are read in turn.
+    sim=True is the SITL profile of the CLI's --sim flag (experimental; see README).
     """
     try:
         paths = [candidate, *baseline]
@@ -93,7 +96,7 @@ def run_check(kind: str, candidate: str, baseline: list[str], triage: bool = Fal
         if missing:
             return CheckOutcome(error=f"cannot judge {cand.source}: missing {', '.join(missing)}")
     try:
-        result = compare(cand, base)
+        result = compare(cand, base, sim=sim)
     except Incomparable as e:
         return CheckOutcome(error=str(e))
     note = None

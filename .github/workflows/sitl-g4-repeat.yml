@@ -10,6 +10,10 @@ on:
         description: "How many flights to fly"
         default: "30"
         required: true
+      seed:
+        description: "Seed for the random wind and GPS noise. Different seeds give different flights."
+        default: "1"
+        required: true
 
 permissions:
   contents: read
@@ -44,7 +48,7 @@ jobs:
       - name: Fly the mission and keep every log
         run: |
           set -euo pipefail
-          python scripts/sitl_runs.py --runs "${{ inputs.runs }}" --out runs/g4 --vary
+          python scripts/sitl_runs.py --runs "${{ inputs.runs }}" --out runs/g4 --vary --seed "${{ inputs.seed }}"
 
       - name: Save the logs as an artifact
         if: always()

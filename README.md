@@ -122,8 +122,8 @@ without `SIM_VIB_FREQ_*` it adds nothing, which is why an earlier version of thi
 |---|---|---|
 | step response (`step-check`) | overshoot, settling time, steady-state error of GUIDED position steps | **0/15** detected across `PSC_POSXY_P` 0.2–2.0. Steady-state error is the only metric that moves with gain, and it stays under the 0.1 m floor until gain 0.2. Now **information only**: `step-check` always exits 0. |
 | stability margins (`sysid-check`) | gain and phase margin of the roll-rate loop from a SystemID chirp | baseline (4 flights): phase margin 38–41°, gain margin 9.0–9.3 dB. Roll gain 0.4 (3 flights): gain margin about 0 dB, phase margin about −92°. **3/3** flagged, 0 false alarms. |
-| estimator consistency (`nees-check`) | EKF normalized estimation error (NEES) against SITL truth, core 0 only | 0 false alarms in leave-one-out. Did **not** detect the altitude-sinusoid fault at 2 m or 4 m (0/3 each): vertical NEES stays at about 0.10 in every flight. Horizontal NEES is noisy (0.1–0.8 at baseline). An earlier version reported detection, but it mixed in a second EKF core and was wrong. |
-| innovation health (`nees-check`, same flights) | p95 of the EKF's innovations (measurement minus prediction) | 0 false alarms. Did **not** detect the altitude-sinusoid fault at 2 m or 4 m (0/3 each). |
+| estimator consistency (`nees-check`) | EKF normalized estimation error (NEES) against SITL truth, core 0 only | 0 false alarms in leave-one-out. Did **not** detect the vertical GPS altitude-noise fault at 2 m or 4 m (0/3 each): vertical NEES stays at about 0.10 in every flight. Horizontal NEES is noisy (0.1–0.8 at baseline). An earlier version reported detection, but it mixed in a second EKF core and was wrong. |
+| innovation health (`nees-check`, same flights) | p95 of the EKF's innovations (measurement minus prediction) | 0 false alarms. Did **not** detect the vertical GPS altitude-noise fault at 2 m or 4 m (0/3 each). |
 
 The step-response gate was built to catch controller-gain changes, and at the floors above it caught none
 of the 15 faulted flights. The position-error gate already catches weak position gain (9/9, above), so the
@@ -136,9 +136,16 @@ step metrics are reported for information only. Lowering the steady-state floor 
 pip install -e ".[demo,sysid]" && streamlit run app.py
 ```
 
-Four tabs: the CI result above with a chart of each metric across builds, an upload box for your
-own `.tlog` / `.bin` logs, the stability and estimator checks (`sysid-check`, `nees-check`, `step-check`,
-and triage) on your own `.bin` logs or on sample flights from the [sample-logs-v1 release](https://github.com/rkb32/autonomy-eval/releases/tag/sample-logs-v1), and the cross-format check. It runs the same code as the CLI.
+Five tabs. **Example result**: the CI result above, with a chart of each metric across builds. **Check your
+logs**: an upload box for your own `.tlog` / `.bin` / `.ulg` / `.json` logs, with a switch for the experimental
+`--sim` rule. **Check one flight**: the stability and estimator checks (`sysid-check`, `nees-check`,
+`step-check`, and triage) on your own `.bin` logs or on sample flights from the
+[sample-logs-v1 release](https://github.com/rkb32/autonomy-eval/releases/tag/sample-logs-v1), with the same `--sim`
+switch. Under it, a saved table of the cross-format check: a past run's output, not a live check. **Margin batch**:
+the 5° / 1 dB floors applied to a whole batch of baseline and fault-level chirps (`python -m autonomy_eval.sysid_check`).
+**False-alarm bench**: the bench on a batch you upload, with an optional random-baseline estimate. The page runs the
+same functions as the CLI, except for the saved cross-format table. Technical details appear in a panel when a
+check fails unexpectedly; that is the page's `--debug`.
 
 ## Run it
 
@@ -274,8 +281,10 @@ written.
   the CI server overwrites `.bin` logs daily, so a `.bin` baseline has to be collected over days.
 - DataFlash text has no severity. In `.bin` logs, text gets a severity only from keyword rules
   (`text_severity` in `autonomy_eval/dataflash.py`, e.g. "crash", "failsafe", "error"). Chunked text is
-  joined before matching, and a test checks that on a real boot log. The keyword list is checked only by
-  unit tests, so a new warning worded differently still won't fail the build.
+  joined before matching, and a test checks that on a real boot log. The keyword list is checked against
+  254 distinct real nominal SITL texts, about 20 message types once numbers are removed (no false matches, `tests/test_text_severity_real.py`), and unit tests.
+  No real failure text has been checked, so a new warning worded differently still won't fail the build.
+  Recovery text also counts: "Radio failsafe cleared" is rated WARNING.
 - Validated on injected faults only. It has not yet caught a **confirmed** firmware regression in the wild; detection is validated
   against injected SITL faults of known size (table above), and the one CI anomaly it found traces
   to simulator nondeterminism.
@@ -284,7 +293,8 @@ written.
   under them — that's why the 0.4 roll-gain level isn't flagged. Whether floors should scale with
   the baseline is an open design question. A `sim=True` option (`compare` in `autonomy_eval/compare.py`)
   also checks each change against 10 baseline median-absolute-deviations. It uses whichever of that and the
-  absolute floor is smaller, so it can only lower the threshold. It is not on the command line, and its false-alarm rate is not measured yet.
+  absolute floor is smaller, so it can only lower the threshold. Stability margins are the exception: they keep
+  their floors (see the `--sim` gap below). It is the `--sim` flag on `check`, `scan` and `triage`. Its false-alarm rate is measured by `scripts/false_alarm_bench.py`: on the largest SITL batch (93 held-out flights), the default check's 95% upper bound is 0.0499 (just under 5%) and `--sim`'s is 0.066. These bounds hold for one fixed 6-flight baseline. Averaged over random 6-flight baselines, `--sim` on that batch flagged about 8% (Opus review, unverified). On that batch, `armed_time_s` tracks the wind (correlation 0.99), so its flag comes from wind outside the baseline's range.
 - **Motor vibration is not benchmarked.** The accelerometer row (table above) reproduces: with `SIM_VIB_FREQ_X/Y/Z=100`,
   `SIM_ACC1_RND` 1.5, 4 and 10 give vibration p95 1.1, 2.92–2.93 and 7.31–7.32 m/s/s over 3 runs each, matching the 1.10, 2.92 and 7.30 in the table. The v2 batch set
   `SIM_VIB_MOT_MAX=100` without the frequency instead, and gave different values: 7.1–9.3 at `SIM_ACC1_RND=4` (3 runs: 9.32, 9.10, 7.14) and 16.8–23.5
@@ -292,15 +302,27 @@ written.
   signal, and its real-world fidelity is unverified. The 1.5 flights ended at the landing timeout without disarming. The 4 and 10 batches, old and rerun,
   all logged LAND_COMPLETE and disarmed about 0.5 s later, so their endings match.
   At motor 1.5 with `EK3_IMU_MASK=2` (EKF uses IMU1 only), 3 of 3 runs logged LAND_COMPLETE and disarmed 0.5 s later. The unmasked 1.5 flights (`EK3_IMU_MASK=3`, same sim parameters, 3 runs) never disarmed, and none logged LAND_COMPLETE (one logged LAND_MAYBE). That fits a lane-switch explanation, but the mechanism is not proven. The mask runs' vibration (3.47, 3.11, 3.11) is left out of the table because the mask changes the estimator's input.
-- **Stability-margin floors are a guess.** The 5° phase-margin and 1 dB gain-margin floors come from one
-  fault level and four baseline flights. They are not validated against other faults.
+- **The gain-margin floor has little headroom.** The 5° phase-margin and 1 dB gain-margin floors were first set from
+  one fault level (roll gain 0.4) and four baseline flights. They were then checked on four CI jobs of six healthy
+  flights each (runs 48342111949, 48411373534 and two jobs of 48475129133), all with the same settings, wind draws
+  and firmware build. The healthy gain margin drifts between jobs: job medians were 8.79, 9.36, 9.13 and 8.96 dB,
+  and all 24 flights fell between 8.76 and 9.43 dB. Re-measuring one job's logs on a second computer gave the same
+  numbers, so the drift is in the simulated flights, not the measurement. Phase-margin job medians stayed within
+  1.7°. With the default floors, 0 of 5,184 healthy comparisons were flagged (each candidate against a baseline of
+  one flight from each of the other three jobs). Against the same kind of baselines, roll gain 0.16 was flagged in
+  642 of 648 comparisons, and 0.20 and 0.25 in all 648. The faults come from one job only. The healthy flights span
+  0.67 dB, only 0.33 dB less than the 1 dB floor, so a larger spread could make it fire on healthy flights.
+  The floors are not validated against other faults.
+- **`--sim` keeps the physical margin floors.** Its floor of 10 baseline MADs is smaller than the job-to-job drift for
+  the margins: on the comparisons above it flagged 815 of 5,184 healthy flights. So the margins keep the 5° and 1 dB
+  floors under `--sim`; other metrics still use the MAD floor.
 - **The margin is of the attitude cascade at the SystemID injection point, not of the rate loop alone.** ArduCopter
   adds the chirp to the rate target after the angle controller (`libraries/AC_AttitudeControl/AC_AttitudeControl_Multi.cpp:453`),
   so the angle loop's feedback is inside the measured response. Angle feedback matters most at low frequency, so
   the crossover estimate is closest to the rate loop. A pure rate-loop margin would need the angle loop disabled,
   which this check does not do. The phase is anchored at its lowest-frequency value (the principal angle).
-- **Estimator checks did not catch the fault we injected, and that fault was mislabelled.** `SIM_GPS_NOISE` adds a
-  vertical sinusoid to the simulated GPS altitude only (`libraries/SITL/SIM_GPS.cpp:367`), not horizontal noise.
+- **Estimator checks did not catch the vertical GPS altitude-noise fault, and the fault's name was misleading.** `SIM_GPS_NOISE` adds a
+  vertical sinusoid to the simulated GPS altitude only (pinned Copter-4.6.2: `libraries/SITL/SIM_GPS.cpp:367`, `_sitl->gps_noise`; on master the term is named `noise_vertical`), not horizontal noise.
   Neither NEES nor innovation health flagged it at 2 m or 4 m. Horizontal GPS velocity error (`SIM_GPS_VERR_X=1`
   and `SIM_GPS_VERR_Y=1`) is flagged by `check` in all 3 runs, and again on the landing-end script (velocity variance p95 0.33 vs 0.02). `nees-check` on run 1 shows velocity NEES 1.85 and 1.32
   vs baseline 0.10 and 0.06, and velocity innovation p95 0.73 vs 0.04. Baseline false-alarm rate, leave-one-out on the 6 landing-end baseline flights (`v6-base`): `ekf_vel_var_p95` is 0.02 in every run, and `check` flags 0 of 6 (all metrics within the normal range). That is 0/6, which bounds the rate only loosely: 95% upper bound about 39%. A single-metric flag from `triage`
@@ -310,8 +332,9 @@ written.
   by a measured negative margin.
 - **Step-response gate is information only** (see the table above). Its steady-state floor was not tuned.
 - Vehicle type for `.bin` logs comes from `FRAME_CLASS` for Rover and Copter frames in the table
-  (`autonomy_eval/dataflash.py`), checked against ArduPilot source. Copter tailsitter and scripted frames
-  stay unknown. Plane, Sub and Blimp get a fixed type from the firmware banner.
+  (`autonomy_eval/dataflash.py`), checked against ArduPilot source. Copter tailsitter (10) maps to MAV_TYPE 19
+  (`AP_MotorsTailsitter.cpp:51`). Copter scripted frames (15-17) stay unknown, because the script picks the type.
+  Plane, Sub and Blimp get a fixed type from the firmware banner.
 - `--bisect` only works when build labels are real ArduPilot git SHAs (not e.g. `.json` summaries
   saved under your own filenames), and matches commits by source directory, which can name a file
   in the right neighborhood whose actual change is unrelated (the bf080274 case above) -- worth a
