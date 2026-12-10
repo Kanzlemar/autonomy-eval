@@ -174,9 +174,14 @@ def test_summary_shows_incomparable_count(tmp_path, monkeypatch):
     result = {"directory": "d", "baseline": [], "skipped": [], "modes": {"sim=False": r}}
     assert "incomparable=1" in fab.summary_text(result)
 
+
 def test_bound_large_batches_no_overflow():
     ub_1100 = fab.upper_bound(550, 1100)
     assert ub_1100 is not None and 0.52 < ub_1100 < 0.53
     ub_2000 = fab.upper_bound(1000, 2000)
     assert ub_2000 is not None and 0.515 < ub_2000 < 0.525
     assert ub_2000 < ub_1100
+
+
+def test_bound_extreme_alpha_endpoint():
+    assert fab.upper_bound(1, 2, alpha=1e-20) == 1.0

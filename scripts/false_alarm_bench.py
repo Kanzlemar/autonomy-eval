@@ -48,6 +48,8 @@ def upper_bound(flagged: int, n: int, alpha: float = ALPHA) -> float | None:
     lo, hi = 0.0, 1.0
     for _ in range(100):
         p = (lo + hi) / 2
+        if p == lo or p == hi:
+            break
         log_p = math.log(p)
         log_q = math.log1p(-p)
         cdf = math.fsum(
