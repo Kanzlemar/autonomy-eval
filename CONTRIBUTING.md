@@ -9,11 +9,11 @@ Python 3.10 or newer. CI runs the tests on 3.10 and 3.13.
 ```
 python -m venv .venv
 .venv\Scripts\activate          # Windows; on macOS/Linux: source .venv/bin/activate
-pip install -e ".[dev]"
-python -m pytest -q
+pip install -e ".[dev,sysid,px4,demo]"
+python -m pytest -q -rs
 ```
 
-The web demo needs `pip install -e ".[demo,sysid]"` and runs with `streamlit run app.py`.
+The install line is the same one CI uses. Without the extras, `tests/test_batch.py` and `tests/test_ulog.py` fail at import. The web demo runs with `streamlit run app.py`.
 
 ## Tests
 
@@ -42,3 +42,5 @@ Issues labelled [good first issue](https://github.com/rkb32/autonomy-eval/labels
 ## Questions and data
 
 Ask in an issue or a discussion. Don't attach real flight logs that contain personal data. Use logs you are allowed to share.
+
+Contributions are licensed under Apache-2.0, the same as the project.

@@ -10,7 +10,7 @@ Existing ArduPilot log tools (UAVLogViewer, MAVExplorer, and several ML "anomaly
 GitHub) look at **one flight at a time**. None of them answer the question a team asks after
 every firmware change: *did this build fly worse than the last twenty did?*
 
-## What it found in real data
+## What it found in ArduPilot CI logs (simulated, not hardware)
 
 ArduPilot's CI reruns the same test missions on every firmware build and publishes the telemetry.
 Eight consecutive daily builds of one of those missions (a sailboat running two waypoint missions),
@@ -192,7 +192,7 @@ Flight logs can hold sensitive data. This is what the app does with them. It des
 
 Running the app on your computer keeps your files on your computer. The only exceptions are the GitHub lookup and the AI read, and only if you use them, and the sample-flight download, which happens only when you press a sample button (it fetches files from GitHub; it sends none of your data).
 
-## Six things the real data got wrong that a demo wouldn't have
+## Six things ArduPilot's CI logs got wrong that toy data wouldn't have
 
 Each of these broke a naive first version.
 
