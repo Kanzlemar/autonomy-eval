@@ -1,0 +1,31 @@
+name: tests
+
+# Unit tests on every push and on pull requests into main. Tests that need downloaded flight logs skip themselves.
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]   # the oldest supported (pyproject) and the newest used locally
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -e ".[dev,sysid,px4,demo]"
+      - run: python -m pytest -q -rs
