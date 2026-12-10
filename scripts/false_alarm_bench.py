@@ -43,10 +43,17 @@ def upper_bound(flagged: int, n: int, alpha: float = ALPHA) -> float | None:
         return 1 - alpha ** (1 / n)
     if flagged == n:
         return 1.0
+    log_n_fact = math.lgamma(n + 1)
+    log_comb = [log_n_fact - math.lgamma(i + 1) - math.lgamma(n - i + 1) for i in range(flagged + 1)]
     lo, hi = 0.0, 1.0
     for _ in range(100):
         p = (lo + hi) / 2
-        cdf = sum(math.comb(n, i) * p**i * (1 - p) ** (n - i) for i in range(flagged + 1))
+        log_p = math.log(p)
+        log_q = math.log1p(-p)
+        cdf = math.fsum(
+            math.exp(log_comb[i] + i * log_p + (n - i) * log_q)
+            for i in range(flagged + 1)
+        )
         lo, hi = (p, hi) if cdf > alpha else (lo, p)
     return (lo + hi) / 2
 
